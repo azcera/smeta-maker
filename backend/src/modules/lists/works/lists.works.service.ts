@@ -13,3 +13,6 @@ export const fetchWorks = ({ id, category }: FetchWorksType) => {
 
 	return unwrap(query)
 }
+
+export const fetchWorksPage = (start: number, size: number) =>
+	unwrap(supabase.from(LIST_TABLE).select('_id,vid,price,izmer,kategor').order('_id').range(start, start + size - 1))

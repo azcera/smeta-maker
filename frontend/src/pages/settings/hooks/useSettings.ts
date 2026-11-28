@@ -12,16 +12,14 @@ export function useSettings() {
 
 	const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
 		try {
-			if (e.target.files && e.target.files.length > 0) {
+			const file = e.target.files?.[0]
+			if (file) {
+				const projectId = store.activeProjectId
 				setLoading(true)
 				const formData = new FormData()
-				if (!e.target.files[0]) {
-					setError('Пожалуйста, выберите файл')
-					return
-				}
 
 				setError(null)
-				formData.append('excel_file', e.target.files[0])
+				formData.append('excel_file', file)
 
 				const response = await fetch(`${API_URL}/import-smeta`, {
 					method: 'POST',
@@ -34,18 +32,14 @@ export function useSettings() {
 					throw new Error(json.error || 'Ошибка при загрузке файла')
 				}
 
-				store.setImportedTable(e.target.files[0].name)
-
-				if (json.data.object) store.setObjectName(json.data.object)
-				if (json.data.transportCost) {
-					store.setIsTransportCost(true)
-					store.setTransportCost(json.data.transportCost)
-				}
-				if (json.data.trashCost) {
-					store.setIsTrashCost(true)
-					store.setTrashCost(json.data.trashCost)
-				}
-				store.addParsedWorks(json.data.places)
+				if (useSmetaStore.getState().activeProjectId !== projectId) return
+				const { object, transportCost, trashCost, places } = json.data
+				store.addParsedWorks(places, {
+					importedTable: file.name,
+					...(object && { objectName: object }),
+					...(transportCost && { isTransportCost: true, transportCost }),
+					...(trashCost && { isTrashCost: true, trashCost })
+				})
 			}
 		} catch (err: any) {
 			setError(err.message || 'Произошла неизвестная ошибка')

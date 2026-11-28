@@ -1,13 +1,14 @@
 import { defaultAnimateLayoutChanges, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Menu, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Modal from '../../../components/Modal'
 import { useSmetaStore } from '../../../store/smetaStore'
 import { type Place, type Work } from '../../../types'
 import { useLongPress } from '../../../utils/hooks/useLongPress'
 import { getUnitColor } from '../../../utils/unitColors'
+import { useProjectPath } from '../../projects/ProjectRoute'
 
 interface Props {
 	place: Place
@@ -22,10 +23,10 @@ export default function WorkItem({
 	isOverlay = false,
 	id
 }: Props) {
+	const projectPath = useProjectPath()
 	const { removeWork, viewType, isReorder, setIsReorder, isSolidView, isDark } =
 		useSmetaStore()
 	const [isDeleteModal, setIsDeleteModal] = useState(false)
-	const longPressedRef = useRef(false)
 
 	const {
 		attributes,
@@ -54,20 +55,12 @@ export default function WorkItem({
 
 	const sum = viewType === 'TOTAL' ? work.quantity * work.price : work.price
 
-	const handleLongPress = () => {
-		longPressedRef.current = true
-		setIsReorder(true)
-	}
-
-	const longPressEvents = useLongPress(handleLongPress, 800)
+	const longPressEvents = useLongPress(() => setIsReorder(true), 800)
 
 	const handleLinkClick = (e: React.MouseEvent) => {
-		// если был long press — отменяем переход
-		if (longPressedRef.current || isReorder) {
+		if (isReorder) {
 			e.preventDefault()
 			e.stopPropagation()
-			longPressedRef.current = false // сбрасываем на следующий раз
-			return
 		}
 	}
 
@@ -138,15 +131,15 @@ export default function WorkItem({
 							)}
 						</button>
 
-						{!isReorder && (
-							<Link
-								{...longPressEvents}
-								to={`/works/${place.id}/${work.id}`}
-								onClick={handleLinkClick}
-								draggable={false}
-								className='absolute inset-0 rounded-2xl z-0 select-none [-webkit-touch-callout:none]'
-							/>
-						)}
+						<Link
+							{...longPressEvents}
+							to={`${projectPath}/works/${place.id}/${work.id}`}
+							onClick={handleLinkClick}
+							onContextMenu={e => e.preventDefault()}
+							tabIndex={isReorder ? -1 : undefined}
+							draggable={false}
+							className='absolute inset-0 rounded-2xl z-0 select-none [-webkit-touch-callout:none]'
+						/>
 					</>
 				)}
 

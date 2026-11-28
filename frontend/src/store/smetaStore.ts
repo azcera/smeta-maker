@@ -5,33 +5,59 @@ import { fetchWorks, getLastUpdateTime, normalizeDbWork } from '../api/smetaApi'
 import type { NormalizedWork, Place, PlacesArray, Work } from '../types'
 
 export type ViewTypes = 'TOTAL' | 'QUANTITY'
+export const trainingProjectId = 'training'
 
-interface SmetaStore {
+interface ProjectData {
 	objectName: string
+	places: Place[]
+	transportCost: number
+	trashCost: number
+	isTransportCost: boolean
+	isTrashCost: boolean
+	importedTable: string | null
+}
+
+interface Project {
+	id: string
+	updatedAt: number
+	data: ProjectData
+}
+
+const emptyProject: ProjectData = {
+	objectName: '',
+	places: [],
+	transportCost: 10000,
+	trashCost: 10000,
+	isTransportCost: false,
+	isTrashCost: false,
+	importedTable: null
+}
+
+interface SmetaStore extends ProjectData {
+	projects: Record<string, Project>
+	activeProjectId: string | null
+	createProject: (name: string) => string
+	openProject: (id: string) => void
+	updateProject: (
+		update: Partial<ProjectData> | ((state: SmetaStore) => Partial<ProjectData>)
+	) => void
+
 	setObjectName: (name: string) => void
 
-	transportCost: number
 	setTransportCost: (value: number) => void
 
-	trashCost: number
 	setTrashCost: (value: number) => void
 
 	isDark: boolean
 	setDark: (value: boolean) => void
 
-	isTransportCost: boolean
 	setIsTransportCost: (value: boolean) => void
 
-	isTrashCost: boolean
 	setIsTrashCost: (value: boolean) => void
-
-	importedTable: string | null
-	setImportedTable: (value: string) => void
 
 	viewType: ViewTypes
 	setViewType: (value: ViewTypes) => void
 
-	places: Place[]
 	addPlace: (name: string) => string // возвращает id
 	removePlace: (placeId: string) => void
 	renamePlace: (placeId: string, name: string) => void
@@ -44,7 +70,7 @@ interface SmetaStore {
 	addWork: (placeId: string, work: Omit<Work, 'id'>) => void
 	updateWork: (placeId: string, workId: string, data: Partial<Work>) => void
 	removeWork: (placeId: string, workId: string) => void
-	addParsedWorks: (parsedWorks: PlacesArray) => void
+	addParsedWorks: (parsedWorks: PlacesArray, changes: Partial<Omit<ProjectData, 'places'>>) => void
 
 	isSearchMethod: boolean
 	setIsSearchMethod: (value: boolean) => void
@@ -81,32 +107,60 @@ interface SmetaStore {
 export const useSmetaStore = create<SmetaStore>()(
 	persist(
 		(set, get) => ({
-			objectName: '',
-			setObjectName: name => set({ objectName: name }),
+			...emptyProject,
+			projects: {},
+			activeProjectId: null,
+			createProject: name => {
+				const id = nanoid()
+				const data = { ...emptyProject, objectName: name }
+				set(state => ({
+					projects: { ...state.projects, [id]: { id, updatedAt: Date.now(), data } }
+				}))
+				return id
+			},
+			openProject: id => {
+				const state = get()
+				if (state.activeProjectId === id) return
+				const data = id === trainingProjectId && state.showTour
+					? { ...emptyProject, objectName: 'Учебный объект' }
+					: state.projects[id]?.data
+				if (data) set({ ...data, activeProjectId: id, collapsedIds: [], isReorder: false })
+			},
+			updateProject: update => set(state => {
+				const changes = typeof update === 'function' ? update(state) : update
+				if (Object.keys(changes).every(key =>
+					Object.is(changes[key as keyof ProjectData], state[key as keyof ProjectData])
+				)) return state
 
-			transportCost: 10000,
-			setTransportCost: value => set({ transportCost: value }),
+				const project = state.activeProjectId && state.projects[state.activeProjectId]
+				if (!project) return changes
 
-			trashCost: 10000,
-			setTrashCost: value => set({ trashCost: value }),
+				return {
+					...changes,
+					projects: {
+						...state.projects,
+						[project.id]: { ...project, data: { ...project.data, ...changes }, updatedAt: Date.now() }
+					}
+				}
+			}),
+			setObjectName: name => get().updateProject({ objectName: name }),
+
+			setTransportCost: value => get().updateProject({ transportCost: value }),
+
+			setTrashCost: value => get().updateProject({ trashCost: value }),
 
 			isDark: true,
 			setDark: value => set({ isDark: value }),
 
-			isTransportCost: false,
 			setIsTransportCost: value =>
-				set({
+				get().updateProject({
 					isTransportCost: value
 				}),
 
-			isTrashCost: false,
 			setIsTrashCost: value =>
-				set({
+				get().updateProject({
 					isTrashCost: value
 				}),
-
-			importedTable: null,
-			setImportedTable: value => set({ importedTable: value }),
 
 			viewType: 'TOTAL',
 			setViewType(value) {
@@ -115,10 +169,9 @@ export const useSmetaStore = create<SmetaStore>()(
 				})
 			},
 
-			places: [],
 			addPlace: name => {
 				const id = nanoid()
-				set(state => ({
+				get().updateProject(state => ({
 					places: [...state.places, { id, name, works: [] }],
 					importedTable: null
 				}))
@@ -126,13 +179,13 @@ export const useSmetaStore = create<SmetaStore>()(
 			},
 
 			removePlace: placeId =>
-				set(state => ({
+				get().updateProject(state => ({
 					places: state.places.filter(p => p.id !== placeId),
 					importedTable: null
 				})),
 
 			renamePlace: (placeId, name) =>
-				set(state => ({
+				get().updateProject(state => ({
 					places: state.places.map(p =>
 						p.id === placeId ? { ...p, name } : p
 					),
@@ -149,7 +202,7 @@ export const useSmetaStore = create<SmetaStore>()(
 			dbWorksLoaded: false,
 
 			addWork: (placeId, work) =>
-				set(state => ({
+				get().updateProject(state => ({
 					places: state.places.map(p =>
 						p.id === placeId
 							? {
@@ -161,7 +214,7 @@ export const useSmetaStore = create<SmetaStore>()(
 					importedTable: null
 				})),
 
-			addParsedWorks: parsedWorks => {
+			addParsedWorks: (parsedWorks, changes) => {
 				let arrayPlace: Place[] = []
 				Object.entries(parsedWorks).forEach(place =>
 					arrayPlace.push({
@@ -178,13 +231,14 @@ export const useSmetaStore = create<SmetaStore>()(
 						})
 					})
 				)
-				set({
+				get().updateProject({
+					...changes,
 					places: arrayPlace
 				})
 			},
 
 			updateWork: (placeId, workId, data) =>
-				set(state => ({
+				get().updateProject(state => ({
 					places: state.places.map(p =>
 						p.id === placeId
 							? {
@@ -199,7 +253,7 @@ export const useSmetaStore = create<SmetaStore>()(
 				})),
 
 			removeWork: (placeId, workId) =>
-				set(state => ({
+				get().updateProject(state => ({
 					places: state.places.map(p =>
 						p.id === placeId
 							? { ...p, works: p.works.filter(w => w.id !== workId) }
@@ -209,7 +263,7 @@ export const useSmetaStore = create<SmetaStore>()(
 				})),
 
 			reorderWork: (placeId, oldIndex, newIndex) =>
-				set(state => {
+				get().updateProject(state => {
 					const places = state.places.map(place => {
 						if (place.id !== placeId) return place
 
@@ -226,17 +280,17 @@ export const useSmetaStore = create<SmetaStore>()(
 			isSearchMethod: true,
 			setIsSearchMethod: value => set({ isSearchMethod: value }),
 
-			clearAll: () =>
-				set({
+			clearAll: () => {
+				get().updateProject({
 					places: [],
 					transportCost: 0,
 					trashCost: 0,
 					isTransportCost: false,
 					isTrashCost: false,
-					objectName: '',
-					importedTable: null,
-					collapsedIds: []
-				}),
+					importedTable: null
+				})
+				set({ collapsedIds: [] })
+			},
 			tourStep: null,
 			isTourCompleted: false,
 
@@ -250,9 +304,12 @@ export const useSmetaStore = create<SmetaStore>()(
 				}),
 			showTour: false,
 			setShowTour: value =>
-				set({
-					showTour: value
-				}),
+				set(state => ({
+					showTour: value,
+					activeProjectId: !value && state.activeProjectId === trainingProjectId
+						? null
+						: state.activeProjectId
+				})),
 			dbUpdateTime: null,
 			setDbUpdateTime: value => set({ dbUpdateTime: value }),
 
@@ -305,21 +362,51 @@ export const useSmetaStore = create<SmetaStore>()(
 
 		{
 			name: 'smeta-storage',
+			version: 1,
+			migrate: persisted => {
+				const {
+					objectName = '',
+					places = [],
+					transportCost = emptyProject.transportCost,
+					trashCost = emptyProject.trashCost,
+					isTransportCost = false,
+					isTrashCost = false,
+					importedTable = null,
+					isDark = true,
+					viewType = 'TOTAL',
+					dbWorks = [],
+					isSearchMethod = true,
+					isTourCompleted = false,
+					dbUnits = [],
+					dbUpdateTime = null,
+					isSolidView = false
+				} = persisted as Partial<SmetaStore>
+				const projects: SmetaStore['projects'] = {}
+				if (objectName.trim() || places.length || importedTable || isTransportCost || isTrashCost ||
+					(transportCost && transportCost !== emptyProject.transportCost) ||
+					(trashCost && trashCost !== emptyProject.trashCost)) {
+					const id = nanoid()
+					projects[id] = {
+						id,
+						updatedAt: Date.now(),
+						data: {
+							objectName: objectName.trim() || 'Моя смета',
+							places, transportCost, trashCost, isTransportCost, isTrashCost, importedTable
+						}
+					}
+				}
+				return {
+					projects,
+					isDark, viewType, dbWorks, isSearchMethod, isTourCompleted, dbUnits, dbUpdateTime, isSolidView
+				}
+			},
 			partialize: state => ({
-				objectName: state.objectName,
-				places: state.places,
-				transportCost: state.transportCost,
+				projects: state.projects,
 				isDark: state.isDark,
-				importedTable: state.importedTable,
-				isTransportCost: state.isTransportCost,
-				trashCost: state.trashCost,
-				isTrashCost: state.isTrashCost,
 				viewType: state.viewType,
 				dbWorks: state.dbWorks,
 				isSearchMethod: state.isSearchMethod,
 				isTourCompleted: state.isTourCompleted,
-				tourStep: state.tourStep,
-				showTour: state.showTour,
 				dbUnits: state.dbUnits,
 				dbUpdateTime: state.dbUpdateTime,
 				isSolidView: state.isSolidView

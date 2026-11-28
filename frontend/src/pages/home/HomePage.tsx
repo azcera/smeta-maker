@@ -1,5 +1,5 @@
 // pages/HomePage.tsx
-import { Plus } from 'lucide-react'
+import { DoorOpen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
 	createSearchParams,
@@ -10,6 +10,7 @@ import Modal from '../../components/Modal'
 import PlaceModal from '../../components/PlaceModal'
 import { useSmetaStore } from '../../store/smetaStore'
 import type { ModalMessageType } from '../../types'
+import { useProjectPath } from '../projects/ProjectRoute'
 import { BottomActionBar } from './components/BottomActionBar'
 import { PlaceList } from './components/PlaceList'
 import { useSmartScrollToBottom } from './hooks/useSmartScrollToBottom'
@@ -17,6 +18,7 @@ import { useSmetaExport } from './hooks/useSmetaExport'
 
 export default function HomePage() {
 	const navigate = useNavigate()
+	const projectPath = useProjectPath()
 	const {
 		places,
 		transportCost,
@@ -25,17 +27,11 @@ export default function HomePage() {
 		removePlace,
 		isTransportCost,
 		isTrashCost,
-		setIsReorder,
-		isTourCompleted,
-		setIsTourCompleted,
-		setShowTour,
-		showTour,
-		tourStep
+		setIsReorder
 	} = useSmetaStore()
 
 	const [showAddPlace, setShowAddPlace] = useState(false)
 	const [isErrorModal, setIsErrorModal] = useState(false)
-	const [isTourModal, setIsTourModal] = useState(false)
 	const [modalMessage, setModalMessage] = useState<ModalMessageType>({
 		title: 'Ошибка',
 		description: ''
@@ -48,15 +44,12 @@ export default function HomePage() {
 
 	const { handleSave, saving } = useSmetaExport(handleError)
 	useEffect(() => {
-		document.title = 'Создатель смет'
-		if (!isTourCompleted && !showTour && tourStep === null) {
-			setIsTourModal(true)
-		}
+		document.title = 'Создатель смет | Смета'
 	}, [])
 
 	const scrollContainerRef = useRef<HTMLDivElement>(null)
 
-	const [searchParams, _] = useSearchParams()
+	const [searchParams] = useSearchParams()
 
 	useSmartScrollToBottom({
 		containerRef: scrollContainerRef,
@@ -75,7 +68,7 @@ export default function HomePage() {
 	const navigateToSettings = () => {
 		setIsErrorModal(false)
 		navigate({
-			pathname: '/settings',
+			pathname: `${projectPath}/settings`,
 			search: `?${createSearchParams({ focus: 'true' })}`
 		})
 	}
@@ -106,6 +99,7 @@ export default function HomePage() {
 			className={`max-w-md mx-auto flex flex-col h-full overflow-hidden relative w-full ${
 				isDark ? 'bg-neutral-950' : 'bg-slate-100'
 			}`}
+			style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
 		>
 			<div
 				ref={scrollContainerRef}
@@ -119,7 +113,7 @@ export default function HomePage() {
 					places={places}
 					isDark={isDark}
 					onRemovePlace={removePlace}
-					onAddWorkClick={id => navigate(`/works/new?placeId=${id}`)}
+					onAddWorkClick={id => navigate(`${projectPath}/works/new?placeId=${id}`)}
 				/>
 				<button
 					id='addPlaceButton'
@@ -131,7 +125,7 @@ export default function HomePage() {
 					}`}
 					title='Добавить помещение'
 				>
-					<Plus className='w-7 h-7' />
+					<DoorOpen className='w-7 h-7' aria-hidden='true' />
 				</button>
 			</div>
 
@@ -153,31 +147,6 @@ export default function HomePage() {
 				isOpen={isErrorModal}
 				onClose={navigateToSettings}
 				buttons={{ blue: { title: 'Ок', onClick: navigateToSettings } }}
-			/>
-			<Modal
-				isOpen={isTourModal}
-				onClose={() => {
-					setIsTourCompleted(true)
-					setIsTourModal(false)
-				}}
-				description='Будет проведен тур по основному функционалу для наглядного отображения возможностей программы.'
-				title='Начать прохождение обучения?'
-				buttons={{
-					grey: {
-						title: 'Нет',
-						onClick: () => {
-							setIsTourCompleted(true)
-							setIsTourModal(false)
-						}
-					},
-					blue: {
-						title: 'Начать',
-						onClick: () => {
-							setIsTourModal(false)
-							setShowTour(true)
-						}
-					}
-				}}
 			/>
 		</div>
 	)

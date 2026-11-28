@@ -43,12 +43,13 @@ export const useSmartScrollToBottom = ({
 		}
 
 		// Ждём, пока React дорисует + layout
-		const id = requestAnimationFrame(() => {
-			requestAnimationFrame(() => {
+		let timeoutId: number | undefined
+		let frameId = requestAnimationFrame(() => {
+			frameId = requestAnimationFrame(() => {
 				scrollToBottom()
 
 				// На всякий случай ещё раз чуть позже (на случай медленного рендера PlaceList)
-				setTimeout(() => {
+				timeoutId = window.setTimeout(() => {
 					scrollToBottom()
 					didScrollRef.current = true
 
@@ -61,6 +62,9 @@ export const useSmartScrollToBottom = ({
 			})
 		})
 
-		return () => cancelAnimationFrame(id)
+		return () => {
+			cancelAnimationFrame(frameId)
+			window.clearTimeout(timeoutId)
+		}
 	}, [containerRef, itemsCount, enabled, searchParams, setSearchParams])
 }

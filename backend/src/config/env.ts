@@ -18,4 +18,10 @@ if (!supabaseUrl || !supabaseKey) {
 	)
 }
 
-export const env = { supabaseUrl, supabaseKey }
+export const env = {
+	supabaseUrl,
+	supabaseKey,
+	aiApiKey: process.env.AI_API_KEY?.trim(),
+	aiBaseUrl: process.env.AI_BASE_URL?.trim() || 'https://api.deepseek.com',
+	aiModel: process.env.AI_MODEL?.trim() || 'deepseek-flash'
+}

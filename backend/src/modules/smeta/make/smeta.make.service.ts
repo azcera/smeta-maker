@@ -164,25 +164,17 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 	}
 
 	// Дополнительные расходы
-	if (transportCost || trashCost) {
+	const expenses = [
+		['ТРАНСПОРТНЫЕ РАСХОДЫ', transportCost],
+		['ВЫНОС, УБОРКА МУСОРА', trashCost]
+	] as const
+	for (const [description, price] of expenses) {
+		if (!price) continue
 		const row = sheet.getRow(currentRow)
 
 		changeRowColor(row, EXCEL_COLORS.lightBlue)
 
-		const descriptions: string[] = []
-		let price = 0
-
-		if (transportCost) {
-			descriptions.push('ТРАНСПОРТНЫЕ РАСХОДЫ')
-			price += Number(transportCost) || 0
-		}
-
-		if (trashCost) {
-			descriptions.push('ВЫНОС, УБОРКА МУСОРА')
-			price += Number(trashCost) || 0
-		}
-
-		row.getCell(2).value = descriptions.join(' И ')
+		row.getCell(2).value = description
 		row.getCell(3).value = 'комплекс'
 		row.getCell(4).value = 1
 		row.getCell(5).value = price

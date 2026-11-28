@@ -1,6 +1,9 @@
-import { Check, Download, Maximize2, Minimize2, Settings } from 'lucide-react'
+import { Check, Download, House, Maximize2, Minimize2, Settings, Trash } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import ClearEstimateModal from '../../../components/ClearEstimateModal'
 import { useSmetaStore } from '../../../store/smetaStore'
+import { useProjectPath } from '../../projects/ProjectRoute'
 
 interface BottomActionBarProps {
 	total: number
@@ -15,8 +18,14 @@ export function BottomActionBar({
 	saving,
 	onSaveClick
 }: BottomActionBarProps) {
+	const projectPath = useProjectPath()
+	const [isClearModalOpen, setIsClearModalOpen] = useState(false)
 	const {
 		isDark,
+		places,
+		importedTable,
+		isTransportCost,
+		isTrashCost,
 		viewType,
 		setViewType,
 		isReorder,
@@ -24,6 +33,13 @@ export function BottomActionBar({
 		setIsSolidView,
 		isSolidView
 	} = useSmetaStore()
+	const canClear = places.length > 0 || importedTable || isTransportCost || isTrashCost
+	const iconButtonClass = `w-10 min-[400px]:w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+		isDark
+			? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
+			: 'bg-gray-300 hover:bg-gray-200 text-slate-700'
+	}`
+	const saveLabel = isReorder ? 'Сохранить изменения' : saving ? 'Создание...' : 'Excel'
 
 	return (
 		<div className='fixed bottom-0 left-0 right-0 z-20'>
@@ -54,9 +70,15 @@ export function BottomActionBar({
 					</span>
 				</button>
 
-				<div className='flex items-center gap-3'>
+				<div className='flex items-center gap-2'>
+					{!isReorder && (
+						<Link to='/' aria-label='На главную' title='На главную' className={iconButtonClass}>
+							<House className='w-5 h-5' />
+						</Link>
+					)}
 					<button
 						type='button'
+						aria-label={saveLabel}
 						id={isReorder ? 'saveReorder' : ''}
 						onClick={isReorder ? () => setIsReorder(false) : onSaveClick}
 						disabled={saving || allWorksCount === 0}
@@ -69,14 +91,12 @@ export function BottomActionBar({
 						{isReorder ? (
 							<>
 								<Check className='w-5 h-5' />
-								Сохранить изменения
+								{saveLabel}
 							</>
-						) : saving ? (
-							'Создание...'
 						) : (
 							<>
-								<Download className='w-5 h-5' />
-								Скачать смету
+								<Download className='hidden w-5 h-5 min-[360px]:block' />
+								<span className='text-sm min-[400px]:text-base'>{saveLabel}</span>
 							</>
 						)}
 					</button>
@@ -85,11 +105,7 @@ export function BottomActionBar({
 						<button
 							type='button'
 							onClick={() => setIsSolidView(!isSolidView)}
-							className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-								isDark
-									? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
-									: 'bg-gray-300 hover:bg-gray-200 text-slate-700'
-							}`}
+							className={iconButtonClass}
 							title={isSolidView ? 'Расширить' : 'Сжать'}
 						>
 							{isSolidView ? (
@@ -104,20 +120,33 @@ export function BottomActionBar({
 					)}
 
 					{!isReorder && (
+						<button
+							type='button'
+							aria-label='Очистить смету'
+							title='Очистить смету'
+							disabled={!canClear}
+							onClick={() => setIsClearModalOpen(true)}
+							className={`${iconButtonClass} disabled:opacity-40 disabled:cursor-not-allowed`}
+						>
+							<Trash className='w-5 h-5' />
+						</button>
+					)}
+
+					{!isReorder && (
 						<Link
 							id='settingsButton'
-							to='/settings'
-							className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-								isDark
-									? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
-									: 'bg-gray-300 hover:bg-gray-200 text-slate-700'
-							}`}
+							to={`${projectPath}/settings`}
+							className={iconButtonClass}
 						>
 							<Settings className='w-5 h-5' />
 						</Link>
 					)}
 				</div>
 			</div>
+			<ClearEstimateModal
+				isOpen={isClearModalOpen}
+				onClose={() => setIsClearModalOpen(false)}
+			/>
 		</div>
 	)
 }

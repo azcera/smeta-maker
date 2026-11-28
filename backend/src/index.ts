@@ -3,12 +3,14 @@ import express, { NextFunction, Request, Response } from 'express'
 import serverless from 'serverless-http'
 import { listsRouter } from './modules/lists/lists.routes'
 import { smetaRouter } from './modules/smeta/smeta.routes'
+import { aiRouter } from './modules/ai/ai.routes'
 import { errorHandler } from './middleware/errorHandler'
 import './config/env' // load env first
 
 const app = express()
 
 app.use(cors())
+app.use('/api', aiRouter)
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 

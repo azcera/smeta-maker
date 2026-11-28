@@ -4,18 +4,22 @@ import { useSmetaStore } from '../../store/smetaStore'
 
 interface Props {
 	onBackClick: () => void
+	backLabel?: string
 	title: string
 	subtitle?: string
 	headerClasses?: string
 	child?: ReactElement
+	action?: ReactElement
 }
 
 export function Header({
 	onBackClick,
+	backLabel = 'Назад',
 	subtitle,
 	title,
 	headerClasses,
-	child
+	child,
+	action
 }: Props) {
 	const { isDark } = useSmetaStore()
 
@@ -36,17 +40,18 @@ export function Header({
 					<button
 						type='button'
 						onClick={onBackClick}
-						className={`p-2 -ml-2 rounded-xl cursor-pointer ${
+						aria-label={backLabel}
+						className={`p-2 -ml-2 shrink-0 rounded-xl cursor-pointer ${
 							isDark ? 'hover:bg-neutral-800' : 'hover:bg-slate-200'
 						}`}
 					>
 						<ArrowLeft className='w-5 h-5' />
 					</button>
-					<div>
+					<div className='min-w-0'>
 						<h1 className='text-xl font-bold'>{title}</h1>
 						{subtitle && (
 							<p
-								className={`text-xs ${
+								className={`text-xs ${action ? 'truncate' : ''} ${
 									isDark ? 'text-neutral-400' : 'text-slate-500'
 								}`}
 							>
@@ -54,6 +59,7 @@ export function Header({
 							</p>
 						)}
 					</div>
+					{action && <div className='ml-auto shrink-0'>{action}</div>}
 				</div>
 				{child}
 			</div>

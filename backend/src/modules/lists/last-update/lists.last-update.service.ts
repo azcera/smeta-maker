@@ -1,4 +1,4 @@
-import { LIST_TABLE, supabase } from '../../../config/supabase'
+import { supabase } from '../../../config/supabase'
 import { unwrap } from '../../../utils/supabaseHelper'
 import {
 	lastUpdateRowSchema,
@@ -7,13 +7,7 @@ import {
 
 export const fetchLastUpdate = async (): Promise<LastUpdateRow | null> => {
 	const raw = await unwrap<unknown>(
-		supabase
-			.from(LIST_TABLE)
-			.select('updated_at')
-			.not('updated_at', 'is', null)
-			.order('updated_at', { ascending: false })
-			.limit(1)
-			.maybeSingle()
+		supabase.from('tula_last_update').select('updated_at').maybeSingle()
 	)
 
 	if (raw === null) return null

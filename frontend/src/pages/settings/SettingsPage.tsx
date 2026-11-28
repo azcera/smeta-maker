@@ -1,11 +1,12 @@
-import { Eye, Moon, RefreshCcw, Search, Sun, Trash, Truck } from 'lucide-react'
+import { ChevronRight, Eye, Moon, Search, Sparkles, Sun, Trash, Truck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { playTour } from '../../components/InteractiveTour'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import ClearEstimateModal from '../../components/ClearEstimateModal'
 import { Header } from '../../components/layout/Header'
 import Modal from '../../components/Modal'
 import type { SwitcherOption } from '../../components/SelectComponent'
 import type { ViewTypes } from '../../store/smetaStore'
+import { useProjectPath } from '../projects/ProjectRoute'
 import { FileImporter } from './components/FileImporter'
 import ListSwitcher from './components/ListSwitcher'
 import Switcher from './components/Switcher'
@@ -13,6 +14,7 @@ import { useSettings } from './hooks/useSettings'
 
 export default function SettingsPage() {
 	const navigate = useNavigate()
+	const projectPath = useProjectPath()
 	const [searchParams] = useSearchParams()
 	const [isModalOpen, setIsModalOpen] = useState(false)
 	const inputNameRef = useRef<HTMLInputElement>(null)
@@ -40,7 +42,6 @@ export default function SettingsPage() {
 		handleCostChange,
 		isSearchMethod,
 		setIsSearchMethod,
-		clearAll,
 		places
 	} = useSettings()
 
@@ -76,7 +77,7 @@ export default function SettingsPage() {
 		>
 			{/* Хедер */}
 			<Header
-				onBackClick={() => navigate('/')}
+				onBackClick={() => navigate(projectPath)}
 				title='Настройки'
 				subtitle='Параметры сметы'
 			/>
@@ -90,18 +91,21 @@ export default function SettingsPage() {
 			>
 				{/* Название объекта */}
 				<div
-					id='deleteAllButton1'
+					id='project-name-settings'
 					className={`rounded-2xl p-5 space-y-3 ${isDark ? 'bg-neutral-900' : 'bg-white border border-slate-200 shadow-sm'}`}
 				>
 					<label
+						htmlFor='object-name'
 						className={`select-none  block text-sm ${isDark ? 'text-neutral-400' : 'text-slate-600'}`}
 					>
 						Название объекта
 					</label>
 					<input
+						id='object-name'
 						value={objectName}
 						ref={inputNameRef}
 						onChange={e => setObjectName(e.target.value)}
+						onBlur={e => setObjectName(e.target.value.trim())}
 						placeholder='Например: Квартира ул. Ленина 15'
 						className={`w-full px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
 							isDark
@@ -120,6 +124,19 @@ export default function SettingsPage() {
 					onFileChange={handleFileChange}
 					isDark={isDark}
 				/>
+				<Link
+					to={`${projectPath}/settings/ai`}
+					className={`flex select-none items-center gap-3 rounded-2xl p-5 transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 ${
+						isDark ? 'bg-neutral-900 hover:bg-neutral-800' : 'border border-slate-200 bg-white shadow-sm hover:bg-slate-50'
+					}`}
+				>
+					<Sparkles aria-hidden='true' className={`size-5 shrink-0 ${isDark ? 'text-blue-400' : 'text-amber-500'}`} />
+					<div className='min-w-0 flex-1'>
+						<p className='text-sm font-medium'>Сметовик</p>
+						<p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>Нейросеть для плана и правок сметы</p>
+					</div>
+					<ChevronRight aria-hidden='true' className={`size-4 shrink-0 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`} />
+				</Link>
 
 				{/* Переключатели */}
 				<Switcher
@@ -179,28 +196,15 @@ export default function SettingsPage() {
 					title='Отображение строки поиска'
 				/>
 
-				<div
-					className={`select-none rounded-2xl p-5 ${
-						isDark
-							? 'bg-neutral-900'
-							: 'bg-white border border-slate-200 shadow-sm'
-					}`}
-				>
-					<div className='flex w-full flex-col  gap-3'>
-						<button
-							onClick={() => playTour(navigate)}
-							className={`flex-1 h-12  p-3 rounded-2xl font-semibold text-base transition-colors cursor-pointer flex items-center justify-center gap-2 ${
-								isDark
-									? 'bg-white text-black hover:bg-white/90'
-									: 'bg-blue-600 text-white hover:bg-blue-600/90'
-							} disabled:opacity-40 disabled:cursor-not-allowed`}
-						>
-							<RefreshCcw
-								className={`w-5 h-5 ${isDark ? 'text-black' : 'text-white'}`}
-							/>
-							Перепройти обучение
-						</button>
-						{places.length > 0 || objectName.length > 0 || importedTable ? (
+				{places.length > 0 || importedTable || isTransportCost || isTrashCost ? (
+					<div
+						className={`select-none rounded-2xl p-5 ${
+							isDark
+								? 'bg-neutral-900'
+								: 'bg-white border border-slate-200 shadow-sm'
+						}`}
+					>
+						<div className='flex w-full flex-col  gap-3'>
 							<button
 								id='deleteAllButton'
 								onClick={() => showClearAllModal(true)}
@@ -213,11 +217,11 @@ export default function SettingsPage() {
 								<Trash
 									className={`w-5 h-5 ${isDark ? 'text-white' : 'text-white'}`}
 								/>
-								Очистить данные
+								Очистить смету
 							</button>
-						) : null}
+						</div>
 					</div>
-				</div>
+				) : null}
 
 				<Modal
 					title='Ошибка'
@@ -228,28 +232,9 @@ export default function SettingsPage() {
 					description={error as string}
 					isOpen={isModalOpen}
 				/>
-				<Modal
-					title='Вы уверены?'
-					buttons={{
-						grey: {
-							onClick: () => {
-								showClearAllModal(false)
-							},
-							title: 'Оставить'
-						},
-						blue: {
-							onClick: () => {
-								clearAll()
-								showClearAllModal(false)
-							},
-							title: 'Удалить'
-						}
-					}}
-					onClose={() => showClearAllModal(false)}
-					description={
-						'Удаление данных сметы - восстановить данные после этого не получится.'
-					}
+				<ClearEstimateModal
 					isOpen={isClearAllModal}
+					onClose={() => showClearAllModal(false)}
 				/>
 			</div>
 		</div>

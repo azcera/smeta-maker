@@ -9,6 +9,8 @@ import SearchComponent from './SearchComponent'
 interface WorkSearchStepProps {
 	query: string
 	setQuery: (val: string) => void
+	openedCategory: string | null
+	onSelectCategory: (category: string) => void
 	filteredWorks: NormalizedWork[]
 	isDark: boolean
 	currentPlaceName?: string
@@ -21,6 +23,8 @@ interface WorkSearchStepProps {
 export function WorkSearchStep({
 	query,
 	setQuery,
+	openedCategory,
+	onSelectCategory,
 	filteredWorks,
 	isDark,
 	currentPlaceName,
@@ -33,7 +37,6 @@ export function WorkSearchStep({
 	const [isInputFocused, setIsInputFocused] = useState(false)
 	const lastScrollY = useRef(0)
 	const { isSearchMethod } = useSmetaStore()
-	const [openedCategory, setOpenedCategory] = useState<string | null>(null)
 
 	const inputClass = `w-full px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
 		isDark
@@ -63,6 +66,8 @@ export function WorkSearchStep({
 	const uniqueCategories: string[] = [
 		...new Set(filteredWorks.map(work => work.category))
 	]
+	const queryLength = query.trim().length
+	const visibleWorks = queryLength > 1 ? filteredWorks.slice(0, 50) : filteredWorks
 
 	return (
 		<div
@@ -71,7 +76,7 @@ export function WorkSearchStep({
 			}`}
 		>
 			<Header
-				onBackClick={openedCategory ? () => setOpenedCategory(null) : onBack}
+				onBackClick={onBack}
 				subtitle={currentPlaceName}
 				title='Новая работа'
 				headerClasses={`${
@@ -109,7 +114,7 @@ export function WorkSearchStep({
 			/>
 
 			<div
-				id={openedCategory ? 'worksToSelect' : 'categoriesToSelect'}
+				id={openedCategory !== null ? 'worksToSelect' : 'categoriesToSelect'}
 				onScroll={handleScroll}
 				className='app-scroll px-4 no-scrollbar flex flex-col w-full flex-1 min-h-0 space-y-2 pb-10'
 				style={{
@@ -118,28 +123,24 @@ export function WorkSearchStep({
 						: 'calc(56px + 1rem + env(safe-area-inset-top, 0px))'
 				}}
 			>
-				{query.length > 1 &&
-					filteredWorks.length > 0 &&
-					filteredWorks.slice(0, 50).map(item => {
-						if (openedCategory && item.category != openedCategory) return null
-						return (
-							<SearchComponent
-								key={item.id || item.name}
-								item={item}
-								onSelectWork={onSelectWork}
-							/>
-						)
-					})}
-				{query.length < 1 &&
-					!openedCategory &&
+				{(queryLength > 1 || (queryLength === 0 && openedCategory !== null)) &&
+					visibleWorks.map(item => (
+						<SearchComponent
+							key={item.id || item.name}
+							item={item}
+							onSelectWork={onSelectWork}
+						/>
+					))}
+				{queryLength === 0 &&
+					openedCategory === null &&
 					uniqueCategories.map(c => (
 						<CategoryComponent
 							key={c}
 							item={c}
-							onSelectCategory={() => setOpenedCategory(c)}
+								onSelectCategory={() => onSelectCategory(c)}
 						/>
 					))}
-				{query.length < 1 && !openedCategory && (
+				{queryLength === 0 && openedCategory === null && (
 					<button
 						onClick={onGoToManual}
 						className='px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium cursor-pointer'
@@ -148,7 +149,7 @@ export function WorkSearchStep({
 					</button>
 				)}
 
-				{query.length === 1 && (
+				{queryLength === 1 && (
 					<div
 						className={`items-center justify-center text-center text-s ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}
 					>
@@ -156,20 +157,7 @@ export function WorkSearchStep({
 					</div>
 				)}
 
-				{(query.length > 1 || openedCategory) &&
-					query.length != 1 &&
-					filteredWorks.map(item => {
-						if (item.category != openedCategory) return null
-						return (
-							<SearchComponent
-								key={item.id || item.name}
-								item={item}
-								onSelectWork={onSelectWork}
-							/>
-						)
-					})}
-
-				{query.length > 1 && filteredWorks.length === 0 && (
+				{queryLength > 1 && filteredWorks.length === 0 && (
 					<div className='text-center py-8'>
 						<p
 							className={`text-sm mb-4 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}

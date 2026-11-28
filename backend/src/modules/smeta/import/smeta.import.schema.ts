@@ -13,13 +13,10 @@ export const smetaPlaceSchema = z.record(
 )
 
 export const uploadSmetaResultSchema = z.object({
-	success: z.literal(true), // сервис всегда возвращает success: true
-	data: z.object({
-		object: z.string().nullable(), // null допустим — объект может быть не указан
-		places: smetaPlaceSchema,
-		transportCost: z.number().nonnegative().optional(),
-		trashCost: z.number().nonnegative().optional()
-	})
+	object: z.string().nullable(), // null допустим — объект может быть не указан
+	places: smetaPlaceSchema,
+	transportCost: z.number().nonnegative().optional(),
+	trashCost: z.number().nonnegative().optional()
 })
 
 export type SmetaItem = z.infer<typeof smetaItemSchema>

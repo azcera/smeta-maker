@@ -23,7 +23,11 @@ export async function fetchWorks(): Promise<{
 	const dataUnits = await resUnits.json()
 	return {
 		works: Array.isArray(dataWorks) ? dataWorks : [],
-		units: Array.isArray(dataUnits) ? dataUnits : []
+		units: Array.isArray(dataUnits)
+			? dataUnits
+					.map(row => row.izmer)
+					.filter((unit): unit is string => typeof unit === 'string')
+			: []
 	}
 }
 
