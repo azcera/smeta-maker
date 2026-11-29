@@ -102,6 +102,7 @@ export default function AiEstimatePage() {
 	const { messages, plans, text, busy, error } = useAiChat()
 	const [confirmNewChat, setConfirmNewChat] = useState(false)
 	const lastMessage = useRef<HTMLDivElement>(null)
+	const waitingIndicator = useRef<HTMLParagraphElement>(null)
 	const requestInput = useRef<HTMLTextAreaElement>(null)
 
 	useEffect(() => {
@@ -114,6 +115,7 @@ export default function AiEstimatePage() {
 
 	useEffect(() => {
 		lastMessage.current?.scrollIntoView({ block: 'start' })
+		waitingIndicator.current?.scrollIntoView({ block: 'nearest' })
 	}, [messages])
 
 	function startNewChat() {
@@ -154,7 +156,16 @@ export default function AiEstimatePage() {
 						</div>
 					))}
 				</div>
-				{busy && <p role='status' className='text-sm text-slate-600 dark:text-neutral-400'>Сметовик готовит ответ…</p>}
+				{busy && (
+					<p ref={waitingIndicator} role='status' className={`${panel} flex items-center gap-3 self-start px-4 py-3 text-sm text-slate-600 dark:text-neutral-400`}>
+						Сметовик готовит ответ
+						<span aria-hidden='true' className='flex gap-1'>
+							{[0, 150, 300].map(delay => (
+								<span key={delay} className='size-1.5 rounded-full bg-current motion-safe:animate-bounce' style={{ animationDelay: `${delay}ms` }} />
+							))}
+						</span>
+					</p>
+				)}
 				{plans.map(plan => <RoomDiagram key={plan.name} plan={plan} />)}
 				<DraftReview />
 				{error && <p role='alert' className='text-sm text-red-700 dark:text-red-400'>{error}</p>}

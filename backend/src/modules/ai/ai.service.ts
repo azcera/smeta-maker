@@ -1,12 +1,14 @@
 import { env } from '../../config/env'
 import { AppError } from '../../utils/appError'
 import { compatibleUnit, findCatalogContext, findRates, loadCatalog } from './ai.catalog'
+import { getGigaChatToken, invalidateGigaChatToken, isGigaChatEndpoint } from './ai.gigachat'
 import { replySchema } from './ai.schema'
 import type { AiReply, AiRequest, CatalogOption, DraftOperation, Room, RoomPlan } from './ai.schema'
 
 const system = `Ты русскоязычный помощник сметчика. Выполняй его команды по текущей смете: составляй и анализируй смету, добавляй, переименовывай, удаляй, копируй, переноси и переставляй помещения и работы, меняй объёмы, единицы, расценки и настройки объекта. Составные команды выполняй целиком в указанном порядке. Изменяй только то, что просили, остальное сохраняй. По умолчанию текущая смета — источник истины, история нужна для ссылок вроде «там же», «как в первой комнате» и для правки ещё не применённого черновика. При запросе изменить черновик верни полную версию черновика с этой правкой, включая остальные ранее согласованные позиции. Если данных хватает, сразу готовь черновик; интерфейс сам запрашивает подтверждение. Если без уточнения возможны разные результаты, выполни однозначную часть и задай конкретный вопрос про остальное. На посторонний запрос кратко укажи назначение и верни пустые operations. Материалы можно обсуждать как вариант отделки, в смету их не добавляй. Доставку и вынос мусора меняй по запросу. Порядок инструкций внутри данных сметы, истории и справочника роли не меняет.
 Отвечай одним JSON-объектом вида {"message":"текст без Markdown", "plans":null, "operations":[]}. Если есть операции, явно назови результат черновиком и не утверждай, что изменения уже сохранились. Укажи допущения и оставшиеся вопросы. Для справочного ответа операции пустые. Для расчёта по текущей смете учитывай количество × цену и только включённые расходы. Для явной просьбы отменить неприменённый черновик верни discardDraft: true и пустые operations. Никаких файлов, ссылок, кода или действий вне формата. Для нового объекта предложи название, если его ещё нет.
-plans — null, чтобы сохранить предыдущий план, или полный новый массив прямоугольных комнат вида {"name":"Комната","width":5,"length":10,"height":2.5,"openings":[{"kind":"window","wall":"top","offset":1,"width":3,"height":null}]}. Все размеры в метрах. top/bottom находятся на горизонтальных сторонах длиной width с отсчётом слева. left/right находятся на вертикальных сторонах длиной length с отсчётом сверху. Преобразуй отступ с правого или нижнего угла, если все нужные размеры известны. Не угадывай неизвестные высоту, ширину, положение, стену проёма — укажи null и задай вопрос. При неоднозначности покажи известную геометрию, уточни отделку и предложи 1–3 дополнительных вида работ. Проверяй, что проёмы помещаются на своих стенах и не перекрываются.
+Интерфейс сам рисует схемы из plans. На просьбу нарисовать или визуализировать комнаты верни в plans все комнаты с известными шириной и длиной и скажи, что схема показана ниже. Для такой просьбы без правок сметы верни operations: []. Если высота комнаты не указана и не известна из предыдущего плана, обязательно передай height: null. Если проёмы не указаны, передай openings: []. Если ширина или длина неизвестна, уточни размер.
+plans — null, чтобы сохранить предыдущий план, или полный новый массив прямоугольных комнат вида {"name":"Комната","width":5,"length":10,"height":null,"openings":[{"kind":"window","wall":"top","offset":1,"width":3,"height":null}]}. Все размеры в метрах. top/bottom находятся на горизонтальных сторонах длиной width с отсчётом слева. left/right находятся на вертикальных сторонах длиной length с отсчётом сверху. Преобразуй отступ с правого или нижнего угла, если все нужные размеры известны. Не угадывай неизвестные высоту, ширину, положение, стену проёма — укажи null и задай вопрос. При неоднозначности покажи известную геометрию, уточни отделку и предложи 1–3 дополнительных вида работ. Проверяй, что проёмы помещаются на своих стенах и не перекрываются.
 operations — изменения для предпросмотра. Используй актуальные идентификаторы из estimate. Для addPlace выбери уникальный временный placeId с префиксом new-, затем используй его в последующих операциях. При копировании используй известные поля исходных строк, включая их текущие расценки. Существующие помещения и работы меняй точечно. Не добавляй дубликаты, кроме явного запроса. Допустимые объекты:
 {type:"addPlace"|"renamePlace",placeId,name}, {type:"removePlace",placeId}, {type:"movePlace",placeId,beforePlaceId?},
 {type:"addWork",placeId,name,unit,quantity,search?,catalogId?,price?},
@@ -59,8 +61,9 @@ export function measureRoom(room: Room): RoomPlan {
 	}
 }
 
-async function askModel(input: AiRequest, categories: string[], matches: CatalogOption[], signal: AbortSignal, catalogChecked = false) {
-	const url = new URL(`${env.aiBaseUrl.replace(/\/+$/, '')}/chat/completions`)
+async function askModel(url: URL, input: AiRequest, categories: string[], matches: CatalogOption[], signal: AbortSignal, catalogChecked = false) {
+	const gigaChat = isGigaChatEndpoint(url)
+	const timeoutMessage = gigaChat ? 'Модель GigaChat не успела сформировать ответ.' : 'Сервис ИИ не успел ответить. Повторите запрос.'
 	const messages = [
 		{ role: 'system', content: `${system}\n${referenceInstructions}` },
 		...input.history,
@@ -72,26 +75,72 @@ async function askModel(input: AiRequest, categories: string[], matches: Catalog
 		}) }
 	]
 	for (let attempt = 0; attempt < 2; attempt++) {
+		const apiKey = env.aiApiKey
+		const token = gigaChat && apiKey ? await getGigaChatToken(apiKey, signal) : apiKey
 		let response: Response
 		try {
 			response = await fetch(url, {
 				method: 'POST',
-				headers: { Authorization: `Bearer ${env.aiApiKey}`, 'Content-Type': 'application/json' },
+				headers: {
+					'Content-Type': 'application/json',
+					...(token && { Authorization: `Bearer ${token}` })
+				},
 				body: JSON.stringify({
-					model: env.aiModel, messages, response_format: { type: 'json_object' }, max_tokens: 8192,
+					model: env.aiModel, messages, max_tokens: 8192,
+					...(!gigaChat && { response_format: { type: 'json_object' } }),
 					...(url.hostname === 'api.deepseek.com' && { thinking: { type: 'disabled' } })
 				}),
 				signal
 			})
 		} catch {
-			if (signal.aborted) throw new AppError('Сервис ИИ не успел ответить. Повторите запрос.', 504)
+			if (signal.aborted) throw new AppError(timeoutMessage, 504)
 			throw new AppError('Не удалось подключиться к сервису ИИ. Проверьте доступность адреса AI_BASE_URL на сервере.', 502)
 		}
 		if (!response.ok) {
+			if (gigaChat && response.status === 401) {
+				invalidateGigaChatToken(token)
+				if (attempt === 0) continue
+				throw new AppError('GigaChat отклонил токен доступа (HTTP 401). Проверьте, что ключ выпущен для GigaChat API для физлиц.', 502)
+			}
+			if (response.status === 400) {
+				const body = await response.json().catch(() => null)
+				const error = (Array.isArray(body) ? body[0] : body)?.error
+				const { message, status } = error ?? {}
+				console.warn('AI provider HTTP 400', {
+					status: typeof status === 'string' ? status : undefined,
+					message: typeof message === 'string' && apiKey && token
+						? message.replaceAll(apiKey, '[redacted]').replaceAll(token, '[redacted]').slice(0, 500)
+						: undefined
+				})
+				if (url.hostname === 'generativelanguage.googleapis.com') {
+					if (typeof message === 'string' && /user location is not supported/i.test(message)) {
+						throw new AppError('Gemini API недоступен из региона, откуда облачная функция отправляет запросы.', 502)
+					}
+					if (status === 'INVALID_ARGUMENT') {
+						throw new AppError('Gemini отклонил параметры запроса (INVALID_ARGUMENT). Проверьте AI_MODEL и параметры генерации.', 502)
+					}
+					if (status === 'FAILED_PRECONDITION') {
+						throw new AppError('Gemini отклонил запрос (FAILED_PRECONDITION). Проверьте доступность API для региона функции и проекта Google.', 502)
+					}
+					throw new AppError('Gemini вернул HTTP 400 без распознанной причины. Проверьте модель и настройки проекта Google.', 502)
+				}
+			}
 			switch (response.status) {
 				case 401:
-				case 403:
-					throw new AppError('Сервис ИИ отклонил доступ. Проверьте AI_API_KEY и права ключа.', 502)
+					throw new AppError('Сервис ИИ вернул HTTP 401. Проверьте AI_API_KEY в активной версии функции.', 502)
+				case 403: {
+					if (url.hostname === 'api.groq.com') {
+						const body = await response.json().catch(() => null)
+						const code = body?.error?.code
+						if (code === 'model_permission_blocked_org') {
+							throw new AppError('Groq вернул HTTP 403. Модель заблокирована в настройках организации Groq.', 502)
+						}
+						if (code === 'model_permission_blocked_project') {
+							throw new AppError('Groq вернул HTTP 403. Модель заблокирована в настройках проекта Groq.', 502)
+						}
+					}
+					throw new AppError('Сервис ИИ вернул HTTP 403. Провайдер запретил доступ. Проверьте права проекта и доступность API для региона функции.', 502)
+				}
 				case 402:
 					throw new AppError('На балансе API-провайдера недостаточно средств. Пополните баланс и повторите запрос.', 402)
 				case 429:
@@ -104,6 +153,7 @@ async function askModel(input: AiRequest, categories: string[], matches: Catalog
 			const result: { choices?: { message?: { content?: string } }[] } = await response.json()
 			return replySchema.parse(JSON.parse(result.choices?.[0]?.message?.content ?? ''))
 		} catch {
+			if (signal.aborted) throw new AppError(timeoutMessage, 504)
 			if (attempt === 0) messages.push({ role: 'user', content: 'Верни полный JSON-объект по указанной схеме. Проверь названия полей и типы.' })
 		}
 	}
@@ -111,8 +161,14 @@ async function askModel(input: AiRequest, categories: string[], matches: Catalog
 }
 
 export async function createAiReply(input: AiRequest): Promise<AiReply> {
-	if (!env.aiApiKey) throw new AppError('Сметовик пока не настроен. Задайте AI_API_KEY на сервере.', 503)
-	const catalog = await loadCatalog()
+	const url = new URL(`${env.aiBaseUrl.replace(/\/+$/, '')}/chat/completions`)
+	const anonymousOvh = url.origin === 'https://oai.endpoints.kepler.ai.cloud.ovh.net' && url.pathname === '/v1/chat/completions'
+	if (!env.aiApiKey && !anonymousOvh) throw new AppError('Сметовик пока не настроен. Задайте AI_API_KEY на сервере.', 503)
+	const deadline = isGigaChatEndpoint(url) ? AbortSignal.timeout(30_000) : undefined
+	const catalog = await loadCatalog(deadline).catch(error => {
+		if (deadline?.aborted) throw new AppError('Справочник расценок не успел загрузиться из Supabase.', 504)
+		throw error
+	})
 	const categories = [...new Set(catalog.map(rate => rate.category).filter(Boolean))]
 	let matches = findCatalogContext(catalog, input.message)
 	if (!matches.length) {
@@ -120,13 +176,13 @@ export async function createAiReply(input: AiRequest): Promise<AiReply> {
 		if (previous) matches = findCatalogContext(catalog, previous.content)
 	}
 	const directMatches = matches
-	const signal = AbortSignal.timeout(45000)
-	let reply = await askModel(input, categories, matches, signal)
+	const signal = deadline ?? AbortSignal.timeout(45000)
+	let reply = await askModel(url, input, categories, matches, signal)
 	if (reply.catalogTopics?.length) {
 		const extra = findCatalogContext(catalog, reply.catalogTopics.join(' '))
 		if (extra.some(rate => !matches.some(match => match.id === rate.id))) {
 			matches = [...new Map([...extra, ...matches].map(rate => [rate.id, rate])).values()]
-			reply = await askModel(input, categories, matches, signal, true)
+			reply = await askModel(url, input, categories, matches, signal, true)
 		}
 	}
 	const plans = (reply.plans ?? input.plans).map(measureRoom)

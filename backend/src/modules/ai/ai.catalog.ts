@@ -1,11 +1,11 @@
 import { fetchWorksPage } from '../lists/works/lists.works.service'
 import type { CatalogOption } from './ai.schema'
 
-export async function loadCatalog(): Promise<CatalogOption[]> {
+export async function loadCatalog(signal?: AbortSignal): Promise<CatalogOption[]> {
 	const entries: CatalogOption[] = []
 	const size = 500
 	for (let start = 0; ; start += size) {
-		const rows = await fetchWorksPage(start, size)
+		const rows = await fetchWorksPage(start, size, signal)
 		for (const row of rows) {
 			if (!row.vid || !row.izmer || row.price == null || String(row.price).trim() === '') continue
 			const price = Number(String(row.price).replace(/\s/g, '').replace(',', '.'))
