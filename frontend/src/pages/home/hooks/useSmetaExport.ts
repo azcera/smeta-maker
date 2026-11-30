@@ -2,7 +2,7 @@ import { useState } from 'react'
 import slugify from 'slugify'
 import { generateSmeta } from '../../../api/smetaApi'
 import { useSmetaStore } from '../../../store/smetaStore'
-import type { ModalMessageType } from '../../../types'
+import type { ModalMessageType, Work } from '../../../types'
 
 export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 	const [saving, setSaving] = useState(false)
@@ -33,21 +33,23 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 		try {
 			setSaving(true)
 
-			const placesPayload: Record<string, any[]> = {}
+			const worksByPlace = new Map<string, Omit<Work, 'id' | 'fromDb'>[]>()
 			places.forEach(place => {
 				if (place.works.length > 0) {
-					placesPayload[place.name] = place.works.map(w => ({
+					const works = worksByPlace.get(place.name) ?? []
+					worksByPlace.set(place.name, works)
+					for (const w of place.works) works.push({
 						name: w.name,
 						unit: w.unit,
 						quantity: w.quantity,
 						price: w.price
-					}))
+					})
 				}
 			})
 
 			const blob = await generateSmeta({
 				object: objectName,
-				places: placesPayload,
+				places: Object.fromEntries(worksByPlace),
 				transportCost:
 					isTransportCost && transportCost !== 0 ? transportCost : undefined,
 				trashCost: isTrashCost && trashCost !== 0 ? trashCost : undefined
@@ -75,10 +77,10 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 			a.remove()
 
 			setTimeout(() => URL.revokeObjectURL(url), 5000)
-		} catch (err: any) {
+		} catch (err) {
 			onError({
 				title: 'Ошибка',
-				description: err.message || 'Ошибка при создании сметы'
+				description: err instanceof Error ? err.message : 'Ошибка при создании сметы'
 			})
 		} finally {
 			setSaving(false)

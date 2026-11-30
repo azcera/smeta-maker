@@ -6,7 +6,7 @@ import { Header } from '../../components/layout/Header'
 import Modal from '../../components/Modal'
 import type { SwitcherOption } from '../../components/SelectComponent'
 import type { ViewTypes } from '../../store/smetaStore'
-import { useProjectPath } from '../projects/ProjectRoute'
+import { useProjectPath } from '../projects/useProjectPath'
 import { FileImporter } from './components/FileImporter'
 import ListSwitcher from './components/ListSwitcher'
 import Switcher from './components/Switcher'
@@ -59,7 +59,7 @@ export default function SettingsPage() {
 	}, [searchParams])
 
 	useEffect(() => {
-		document.title = 'Создатель смет | Настройки'
+		document.title = 'Сметовик | Настройки'
 	}, [])
 
 	const viewTypeOptions: SwitcherOption[] = [
@@ -102,6 +102,7 @@ export default function SettingsPage() {
 					</label>
 					<input
 						id='object-name'
+						maxLength={200}
 						value={objectName}
 						ref={inputNameRef}
 						onChange={e => setObjectName(e.target.value)}

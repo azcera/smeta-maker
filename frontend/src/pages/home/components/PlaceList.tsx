@@ -110,7 +110,7 @@ export function PlaceList({
 
 	return (
 		<>
-			{places.map(place => {
+			{places.map((place, index) => {
 				const isCollapsed = collapsedIds.includes(place.id)
 				let placeTotal = 0
 				place.works.forEach(w => (placeTotal += w.quantity * w.price))
@@ -225,7 +225,7 @@ export function PlaceList({
 
 						{/* Кнопка добавления работы */}
 						<button
-							id='addWorkButton'
+							id={index === 0 ? 'addWorkButton' : undefined}
 							onClick={() => onAddWorkClick(place.id)}
 							className={`${isCollapsed ? 'hidden' : ''} select-none w-full py-3 rounded-xl border border-dashed text-sm cursor-pointer transition-colors ${
 								isDark

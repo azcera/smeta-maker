@@ -22,7 +22,7 @@ export function FileImporter({
 			<input
 				ref={fileInputRef}
 				type='file'
-				accept='.xlsx, .xls'
+				accept='.xlsx'
 				onChange={onFileChange}
 				className='hidden'
 			/>

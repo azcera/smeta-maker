@@ -10,6 +10,24 @@
 	}
 }
 
+button:enabled:not([aria-disabled='true']) {
+	cursor: pointer;
+}
+
+button:is(:disabled, [aria-disabled='true']) {
+	cursor: not-allowed;
+}
+
+html {
+	background-color: var(--color-slate-100);
+	color-scheme: light;
+}
+
+html.dark {
+	background-color: var(--color-neutral-950);
+	color-scheme: dark;
+}
+
 html,
 body,
 :root {
@@ -17,7 +35,6 @@ body,
 	height: 100%;
 	min-height: 100dvh; /* или 100vh */
 	overflow: hidden; /* ← убираем скролл с body */
-	scrollbar-gutter: stable;
 }
 
 #root {
@@ -51,8 +68,6 @@ body,
 .animate-wiggle {
 	animation: wiggle 0.35s ease-in-out infinite;
 }
-
-@import 'tour';
 
 .sticky-header {
 	position: sticky;

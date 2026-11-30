@@ -8,7 +8,7 @@ import { useSmetaStore } from '../../../store/smetaStore'
 import { type Place, type Work } from '../../../types'
 import { useLongPress } from '../../../utils/hooks/useLongPress'
 import { getUnitColor } from '../../../utils/unitColors'
-import { useProjectPath } from '../../projects/ProjectRoute'
+import { useProjectPath } from '../../projects/useProjectPath'
 
 interface Props {
 	place: Place
@@ -109,7 +109,8 @@ export default function WorkItem({
 					<>
 						<button
 							ref={setActivatorNodeRef}
-							id={isReorder ? 'reorderIcon' : undefined}
+							type='button'
+							aria-label={isReorder ? 'Изменить порядок' : 'Удалить работу'}
 							{...(isReorder ? { ...attributes, ...listeners } : {})}
 							onClick={
 								isReorder
@@ -133,6 +134,7 @@ export default function WorkItem({
 
 						<Link
 							{...longPressEvents}
+							aria-label={work.name}
 							to={`${projectPath}/works/${place.id}/${work.id}`}
 							onClick={handleLinkClick}
 							onContextMenu={e => e.preventDefault()}

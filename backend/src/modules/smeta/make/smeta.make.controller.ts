@@ -1,10 +1,9 @@
 import { Request, Response } from 'express'
 import { AppError } from '../../../utils/appError'
-import { asyncHandler } from '../../../utils/asyncHandler'
 import { generateSmetaBodySchema } from './smeta.make.schema'
 import { generateSmeta } from './smeta.make.service'
 
-export const makeSmeta = asyncHandler(async (req: Request, res: Response) => {
+export const makeSmeta = async (req: Request, res: Response) => {
 	// safeParse — не бросает, чтобы вернуть красивый 400 со списком ошибок
 	const parsed = generateSmetaBodySchema.safeParse(req.body)
 
@@ -33,4 +32,4 @@ export const makeSmeta = asyncHandler(async (req: Request, res: Response) => {
 	})
 
 	return res.end(xlsxBuffer)
-})
+}

@@ -3,14 +3,13 @@ import { DoorOpen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
 	createSearchParams,
-	useNavigate,
-	useSearchParams
+	useNavigate
 } from 'react-router-dom'
 import Modal from '../../components/Modal'
 import PlaceModal from '../../components/PlaceModal'
 import { useSmetaStore } from '../../store/smetaStore'
 import type { ModalMessageType } from '../../types'
-import { useProjectPath } from '../projects/ProjectRoute'
+import { useProjectPath } from '../projects/useProjectPath'
 import { BottomActionBar } from './components/BottomActionBar'
 import { PlaceList } from './components/PlaceList'
 import { useSmartScrollToBottom } from './hooks/useSmartScrollToBottom'
@@ -44,18 +43,12 @@ export default function HomePage() {
 
 	const { handleSave, saving } = useSmetaExport(handleError)
 	useEffect(() => {
-		document.title = 'Создатель смет | Смета'
+		document.title = 'Сметовик | Смета'
 	}, [])
 
 	const scrollContainerRef = useRef<HTMLDivElement>(null)
 
-	const [searchParams] = useSearchParams()
-
-	useSmartScrollToBottom({
-		containerRef: scrollContainerRef,
-		itemsCount: places.reduce((s, p) => s + p.works.length, 0) + places.length,
-		enabled: searchParams.get('scroll') === 'true'
-	})
+	useSmartScrollToBottom(scrollContainerRef)
 
 	const allWorksCount = places.reduce((sum, p) => sum + p.works.length, 0)
 	const total =
@@ -79,9 +72,16 @@ export default function HomePage() {
 		const container = scrollContainerRef.current
 		if (!container) return
 
-		const handleScroll = () => setCanReorder(false)
-
-		const handleScrollEnd = () => setCanReorder(true)
+		let scrollTimer: ReturnType<typeof setTimeout> | undefined
+		const handleScrollEnd = () => {
+			clearTimeout(scrollTimer)
+			setCanReorder(true)
+		}
+		const handleScroll = () => {
+			setCanReorder(false)
+			clearTimeout(scrollTimer)
+			scrollTimer = setTimeout(handleScrollEnd, 180)
+		}
 
 		container.addEventListener('scroll', handleScroll, { passive: true })
 		container.addEventListener('scrollend', handleScrollEnd)
@@ -89,6 +89,7 @@ export default function HomePage() {
 		return () => {
 			container.removeEventListener('scroll', handleScroll)
 			container.removeEventListener('scrollend', handleScrollEnd)
+			clearTimeout(scrollTimer)
 		}
 	}, [])
 

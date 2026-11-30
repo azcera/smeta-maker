@@ -106,12 +106,7 @@ async function askModel(url: URL, input: AiRequest, categories: string[], matche
 				const body = await response.json().catch(() => null)
 				const error = (Array.isArray(body) ? body[0] : body)?.error
 				const { message, status } = error ?? {}
-				console.warn('AI provider HTTP 400', {
-					status: typeof status === 'string' ? status : undefined,
-					message: typeof message === 'string' && apiKey && token
-						? message.replaceAll(apiKey, '[redacted]').replaceAll(token, '[redacted]').slice(0, 500)
-						: undefined
-				})
+				console.warn('AI provider returned HTTP 400')
 				if (url.hostname === 'generativelanguage.googleapis.com') {
 					if (typeof message === 'string' && /user location is not supported/i.test(message)) {
 						throw new AppError('Gemini API недоступен из региона, откуда облачная функция отправляет запросы.', 502)
@@ -165,8 +160,9 @@ export async function createAiReply(input: AiRequest): Promise<AiReply> {
 	const anonymousOvh = url.origin === 'https://oai.endpoints.kepler.ai.cloud.ovh.net' && url.pathname === '/v1/chat/completions'
 	if (!env.aiApiKey && !anonymousOvh) throw new AppError('Сметовик пока не настроен. Задайте AI_API_KEY на сервере.', 503)
 	const deadline = isGigaChatEndpoint(url) ? AbortSignal.timeout(30_000) : undefined
-	const catalog = await loadCatalog(deadline).catch(error => {
-		if (deadline?.aborted) throw new AppError('Справочник расценок не успел загрузиться из Supabase.', 504)
+	const catalogSignal = deadline ?? AbortSignal.timeout(10_000)
+	const catalog = await loadCatalog(catalogSignal).catch(error => {
+		if (catalogSignal.aborted) throw new AppError('Справочник расценок не успел загрузиться из Supabase.', 504)
 		throw error
 	})
 	const categories = [...new Set(catalog.map(rate => rate.category).filter(Boolean))]

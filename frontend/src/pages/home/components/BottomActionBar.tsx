@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ClearEstimateModal from '../../../components/ClearEstimateModal'
 import { useSmetaStore } from '../../../store/smetaStore'
-import { useProjectPath } from '../../projects/ProjectRoute'
+import { useProjectPath } from '../../projects/useProjectPath'
 
 interface BottomActionBarProps {
 	total: number
@@ -135,6 +135,7 @@ export function BottomActionBar({
 					{!isReorder && (
 						<Link
 							id='settingsButton'
+							aria-label='Настройки'
 							to={`${projectPath}/settings`}
 							className={iconButtonClass}
 						>

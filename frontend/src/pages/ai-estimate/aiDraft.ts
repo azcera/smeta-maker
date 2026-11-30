@@ -1,3 +1,4 @@
+import { accountFetch } from '../../api/authApi'
 import { nanoid } from 'nanoid'
 import type { AiReply, AiRequest, DraftOperation } from '../../../../backend/src/modules/ai/ai.schema'
 import { useSmetaStore } from '../../store/smetaStore'
@@ -20,8 +21,7 @@ export async function askAi(input: AiRequest, signal: AbortSignal): Promise<AiRe
 	if (input.referenceEstimates?.length && new TextEncoder().encode(body).byteLength > 256 * 1024) {
 		throw new Error('Запрос с данными других смет слишком большой. Укажите меньше смет или начните новый чат.')
 	}
-	const response = await fetch(`${import.meta.env.VITE_API_URL ?? '/api'}/ai/estimate`, {
-		method: 'POST',
+	const response = await accountFetch('/ai/estimate', {
 		headers: { 'Content-Type': 'application/json' },
 		body,
 		signal
