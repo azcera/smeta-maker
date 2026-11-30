@@ -4,14 +4,16 @@ import dotenv from 'dotenv'
 // На хостинге переменные уже находятся в process.env. Локально
 // читаем .env из родительской папки backend; существующие переменные
 // окружения dotenv не перезаписывает.
-dotenv.config({
-	path: [
-		path.resolve(process.cwd(), '.env'),
-		path.resolve(process.cwd(), '../.env'),
-		path.resolve(__dirname, '../../.env')
-	],
-	quiet: true
-})
+if (typeof __dirname !== 'undefined') {
+	dotenv.config({
+		path: [
+			path.resolve(process.cwd(), '.env'),
+			path.resolve(process.cwd(), '../.env'),
+			path.resolve(__dirname, '../../.env')
+		],
+		quiet: true
+	})
+}
 
 const supabaseUrl = process.env.SUPABASE_URL
 const supabaseAuthKey = process.env.SUPABASE_PUBLISHABLE_KEY?.trim()

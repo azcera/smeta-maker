@@ -3,14 +3,16 @@ import { MulterError } from 'multer'
 import { ZodError } from 'zod'
 import { AppError } from '../utils/appError'
 
-export function errorHandler(err: unknown, _req: Request, res: Response, next: NextFunction) {
+export function errorHandler(err: unknown, req: Request, res: Response, next: NextFunction) {
 	if (res.headersSent) return next(err)
 
 	if (err instanceof AppError && err.statusCode < 500) {
 		return res.status(err.statusCode).json({ error: err.message })
 	}
 	if (err instanceof AppError) {
-		if (process.env.NODE_ENV !== 'production') console.error(err.message)
+		if (process.env.NODE_ENV !== 'production' || req.path === '/api/ai/estimate') {
+			console.error(err.message)
+		}
 		if (err.statusCode === 504) {
 			return res.status(504).json({ error: 'Сервис не успел ответить. Повторите запрос.' })
 		}

@@ -97,6 +97,12 @@ async function askModel(url: URL, input: AiRequest, categories: string[], matche
 			throw new AppError('Не удалось подключиться к сервису ИИ. Проверьте доступность адреса AI_BASE_URL на сервере.', 502)
 		}
 		if (!response.ok) {
+			if (response.status === 503 && attempt === 0 && !response.headers.has('Retry-After')) {
+				await response.body?.cancel()
+				await new Promise(resolve => setTimeout(resolve, 1000))
+				if (signal.aborted) throw new AppError(timeoutMessage, 504)
+				continue
+			}
 			if (gigaChat && response.status === 401) {
 				invalidateGigaChatToken(token)
 				if (attempt === 0) continue

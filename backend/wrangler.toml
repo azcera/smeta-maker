@@ -4,10 +4,14 @@ compatibility_date = "2026-06-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 preview_urls = false
+keep_vars = true
 
 [vars]
+AI_PUBLIC_ENABLED = "true"
+SUPABASE_URL = "https://tryemjaaxbrnqxqsnkoy.supabase.co"
+SUPABASE_JWKS_URL = "https://tryemjaaxbrnqxqsnkoy.supabase.co/auth/v1/.well-known/jwks.json"
 AI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
-AI_MODEL = "gemini-3.8-flash"
+AI_MODEL = "gemini-3.5-flash-lite"
 
 [placement]
 region = "aws:us-east-1"
