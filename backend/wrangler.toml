@@ -1,0 +1,16 @@
+name = "smeta"
+main = "worker.mjs"
+compatibility_date = "2026-06-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+AI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+AI_MODEL = "gemini-3.8-flash"
+
+[placement]
+region = "aws:us-east-1"
+
+[observability]
+enabled = true

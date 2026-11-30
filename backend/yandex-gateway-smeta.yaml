@@ -1,0 +1,107 @@
+openapi: 3.0.0
+info:
+  title: Smeta Maker Gateway
+  version: 1.0.0
+servers:
+  - url: https://d5drht7lgqcvb9bajgrt.s183zexc.apigw.yandexcloud.net
+paths:
+  /:
+    get:
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: smeta-maker-frontend
+        object: index.html
+      responses:
+        '200':
+          description: OK
+
+  /api:
+    x-yc-apigateway-any-method:
+      x-yc-apigateway-integration:
+        type: http
+        url: https://smeta.azcera.workers.dev/api
+        headers:
+          '*': '*'
+          Host: smeta.azcera.workers.dev
+          X-Gateway-Secret: 'REPLACE_WITH_GATEWAY_SHARED_SECRET'
+        query:
+          '*': '*'
+        timeouts:
+          connect: 5
+          read: 60
+      responses:
+        '200':
+          description: OK
+
+  /api/{proxy+}:
+    parameters:
+      - name: proxy
+        in: path
+        required: true
+        schema:
+          type: string
+    x-yc-apigateway-any-method:
+      x-yc-apigateway-integration:
+        type: http
+        url: https://smeta.azcera.workers.dev/api/{proxy}
+        headers:
+          '*': '*'
+          Host: smeta.azcera.workers.dev
+          X-Gateway-Secret: 'REPLACE_WITH_GATEWAY_SHARED_SECRET'
+        query:
+          '*': '*'
+        timeouts:
+          connect: 5
+          read: 60
+      responses:
+        '200':
+          description: OK
+
+  /assets/{file+}:
+    get:
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: smeta-maker-frontend
+        object: 'assets/{file}'
+      responses:
+        '200':
+          description: OK
+
+  /{file}:
+    get:
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: smeta-maker-frontend
+        object: '{file}'
+      responses:
+        '200':
+          description: OK
+
+  /{proxy+}:
+    get:
+      parameters:
+        - name: proxy
+          in: path
+          required: true
+          schema:
+            type: string
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: smeta-maker-frontend
+        object: index.html
+        error_object: index.html
+      responses:
+        '200':
+          description: OK

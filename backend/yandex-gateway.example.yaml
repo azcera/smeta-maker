@@ -1,0 +1,25 @@
+openapi: 3.0.0
+info:
+  title: Smeta Maker
+  version: 1.0.0
+paths:
+  /api/{path+}:
+    x-yc-apigateway-any-method:
+      parameters:
+        - in: path
+          name: path
+          required: true
+          schema:
+            type: string
+      x-yc-apigateway-integration:
+        type: http
+        url: https://smeta-maker-backend.WORKER_SUBDOMAIN.workers.dev/api/{path}
+        headers:
+          '*': '*'
+          Host: smeta-maker-backend.WORKER_SUBDOMAIN.workers.dev
+          X-Gateway-Secret: 'REPLACE_WITH_GATEWAY_SHARED_SECRET'
+        query:
+          '*': '*'
+        timeouts:
+          connect: 5
+          read: 60

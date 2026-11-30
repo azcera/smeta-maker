@@ -2,4 +2,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 .env
+.dev.vars*
+!.dev.vars.example
+.wrangler/
 backend/*.zip
