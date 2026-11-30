@@ -4,5 +4,5 @@ import { asyncHandler } from '../../../utils/asyncHandler'
 
 export const getUnits = asyncHandler(async (_req: Request, res: Response) => {
 	const data = await fetchUnits()
-	res.json(data ?? [])
+	res.set('Cache-Control', 'public, max-age=30, s-maxage=60').json(data ?? [])
 })

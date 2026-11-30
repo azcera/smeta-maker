@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { useSmetaStore } from '../../../store/smetaStore'
 import type { UploadResponse } from '../../../types'
 
-const API_URL = import.meta.env.VITE_API_URL
+import { accountFetch, useAuth } from '../../../api/authApi'
 
 export function useSettings() {
 	const store = useSmetaStore()
@@ -11,38 +11,41 @@ export function useSettings() {
 	const fileInputRef = useRef<HTMLInputElement>(null)
 
 	const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+		const file = e.currentTarget.files?.[0]
+		e.currentTarget.value = ''
 		try {
-			const file = e.target.files?.[0]
 			if (file) {
 				const projectId = store.activeProjectId
+				const accountId = useAuth.getState().account?.id
 				setLoading(true)
 				const formData = new FormData()
 
 				setError(null)
 				formData.append('excel_file', file)
 
-				const response = await fetch(`${API_URL}/import-smeta`, {
-					method: 'POST',
+				const response = await accountFetch('/import-smeta', {
 					body: formData
 				})
 
-				const json: UploadResponse = await response.json()
+				const json: UploadResponse | null = await response.json().catch(() => null)
 
-				if (!response.ok) {
-					throw new Error(json.error || 'Ошибка при загрузке файла')
+				if (!response.ok || !json?.data) {
+					throw new Error(json?.error || 'Ошибка при загрузке файла')
 				}
 
-				if (useSmetaStore.getState().activeProjectId !== projectId) return
+				if (useSmetaStore.getState().activeProjectId !== projectId || useAuth.getState().account?.id !== accountId) return
 				const { object, transportCost, trashCost, places } = json.data
 				store.addParsedWorks(places, {
 					importedTable: file.name,
 					...(object && { objectName: object }),
-					...(transportCost && { isTransportCost: true, transportCost }),
-					...(trashCost && { isTrashCost: true, trashCost })
+					isTransportCost: transportCost !== undefined,
+					transportCost: transportCost ?? 0,
+					isTrashCost: trashCost !== undefined,
+					trashCost: trashCost ?? 0
 				})
 			}
-		} catch (err: any) {
-			setError(err.message || 'Произошла неизвестная ошибка')
+		} catch (err) {
+			setError(err instanceof Error ? err.message : 'Произошла неизвестная ошибка')
 		} finally {
 			setLoading(false)
 		}
@@ -61,7 +64,7 @@ export function useSettings() {
 		let numericValue = Number(inputValue)
 		if (numericValue < 0) numericValue = 0
 
-		if (inputValue === '' || isNaN(numericValue)) {
+		if (inputValue === '' || !Number.isFinite(numericValue)) {
 			setCost(0)
 		} else {
 			setCost(numericValue)

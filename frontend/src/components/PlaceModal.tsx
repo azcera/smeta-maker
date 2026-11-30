@@ -29,27 +29,26 @@ const PLACE_NAMES_OPTIONS: SwitcherOption[] = [
 	}
 ]
 
-export default function PlaceModal({
-	open,
+export default function PlaceModal({ open, ...props }: Props) {
+	return open ? <PlaceForm key={props.placeId ?? "new"} {...props} /> : null
+}
+
+function PlaceForm({
 	onClose,
 	value = '',
 	placeId
-}: Props) {
+}: Omit<Props, 'open'>) {
 	const { addPlace, isDark, renamePlace } = useSmetaStore()
 	const [name, setName] = useState(value)
 	const inputRef = useRef<HTMLInputElement>(null)
 
 	useEffect(() => {
-		if (!open) return
-		setName(value)
 		// после paint модалки
 		const t = requestAnimationFrame(() => {
 			inputRef.current?.focus()
 		})
 		return () => cancelAnimationFrame(t)
-	}, [open, value])
-
-	if (!open) return null
+	}, [])
 
 	const handleSubmit = (e: SubmitEvent<HTMLFormElement> | null) => {
 		if (e) {
@@ -100,6 +99,7 @@ export default function PlaceModal({
 				>
 					<div>
 						<label
+							htmlFor='placeModalInput'
 							className={`block text-sm mb-1.5 ${
 								isDark ? 'text-neutral-400' : 'text-slate-600'
 							}`}
@@ -112,13 +112,14 @@ export default function PlaceModal({
 							value={name}
 							spellCheck
 							onChange={e => {
-								let value =
+								const value =
 									e.target.value.length === 1
 										? e.target.value.toUpperCase()
 										: e.target.value
 
 								setName(value)
 							}}
+							maxLength={200}
 							placeholder='Например: Кухня, Ванная, Коридор...'
 							className={`w-full px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 ${
 								isDark
@@ -130,13 +131,13 @@ export default function PlaceModal({
 
 					{!value && (
 						<>
-							<label
+							<p
 								className={`block text-sm mb-1.5 ${
 									isDark ? 'text-neutral-400' : 'text-slate-600'
 								}`}
 							>
 								Или выберите из вариантов:
-							</label>
+							</p>
 							<SelectComponent
 								name='Наименования помещений'
 								options={PLACE_NAMES_OPTIONS}

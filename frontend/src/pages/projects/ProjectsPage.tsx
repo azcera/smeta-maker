@@ -1,8 +1,10 @@
-import { ChevronRight, CircleHelp, Folder, Plus } from 'lucide-react'
+import { ChevronRight, CircleHelp, Folder, LogOut, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { playTour } from '../../components/InteractiveTour'
-import { useSmetaStore } from '../../store/smetaStore'
+import { signOut } from '../../api/authApi'
+import { ThemeToggle } from '../../components/ThemeToggle'
+import { playTour } from '../../components/playTour'
+import { hasLegacyEstimates, moveLegacyEstimates, useSmetaStore } from '../../store/smetaStore'
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -11,11 +13,27 @@ export default function ProjectsPage() {
 	const { projects, createProject } = useSmetaStore()
 	const [creating, setCreating] = useState(false)
 	const [name, setName] = useState('')
+	const [legacyAvailable, setLegacyAvailable] = useState(hasLegacyEstimates)
+	const [confirmLegacy, setConfirmLegacy] = useState(false)
+	const [pending, setPending] = useState(false)
+	const [error, setError] = useState('')
 	const sortedProjects = Object.values(projects).sort((a, b) => b.updatedAt - a.updatedAt)
 
 	useEffect(() => {
-		document.title = 'Создатель смет | Проекты'
+		document.title = 'Сметовик | Проекты'
 	}, [])
+
+	async function run(action: () => Promise<void>) {
+		setPending(true)
+		setError('')
+		try {
+			await action()
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : 'Не удалось выполнить действие.')
+		} finally {
+			setPending(false)
+		}
+	}
 
 	return (
 		<main
@@ -25,17 +43,45 @@ export default function ProjectsPage() {
 				paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))'
 			}}
 		>
-			<header className='flex items-center justify-between gap-4'>
-				<h1 className='text-2xl font-bold'>Проекты</h1>
-				<button
-					type='button'
-					onClick={() => playTour(navigate)}
-					className='flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-medium hover:bg-slate-200 dark:hover:bg-neutral-800'
-				>
-					<CircleHelp size={18} aria-hidden='true' />
-					Обучение
-				</button>
+			<header className='flex items-center justify-between gap-2'>
+				<h1 className='text-2xl font-bold'>Сметовик</h1>
+				<div className='flex shrink-0 items-center gap-1'>
+					<button
+						type='button'
+						aria-label='Обучение'
+						title='Обучение'
+						onClick={() => playTour(navigate)}
+						className='flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium hover:bg-slate-200 dark:hover:bg-neutral-800'
+					>
+						<CircleHelp size={18} aria-hidden='true' />
+						<span className='hidden min-[380px]:inline'>Обучение</span>
+					</button>
+					<ThemeToggle />
+					<button
+						type='button'
+						aria-label='Выйти из аккаунта'
+						title='Выйти из аккаунта'
+						disabled={pending}
+						onClick={() => void run(signOut)}
+						className='grid size-11 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
+					>
+						<LogOut size={20} aria-hidden='true' />
+					</button>
+				</div>
 			</header>
+			{error && <p role='alert' className='text-sm text-red-600 dark:text-red-300'>{error}</p>}
+			{legacyAvailable && (
+				<div className='space-y-2 rounded-xl border border-slate-300 p-3 text-sm dark:border-neutral-700'>
+					{confirmLegacy && <p>Перенесите сметы, только если они принадлежат вам. После переноса они будут доступны в этом аккаунте в данном браузере.</p>}
+					<button type='button' disabled={pending} className='font-semibold underline' onClick={() => {
+						if (!confirmLegacy) return setConfirmLegacy(true)
+						void run(async () => {
+							await moveLegacyEstimates()
+							setLegacyAvailable(false)
+						})
+					}}>{confirmLegacy ? 'Подтвердить перенос' : 'Перенести прежние сметы из этого браузера'}</button>
+				</div>
+			)}
 
 			{creating ? (
 				<form
@@ -48,6 +94,7 @@ export default function ProjectsPage() {
 					<label htmlFor='new-object-name' className='block text-sm font-medium'>Название объекта</label>
 					<input
 						id='new-object-name'
+						maxLength={200}
 						autoFocus
 						required
 						value={name}

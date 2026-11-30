@@ -51,7 +51,7 @@ export function Header({
 						<h1 className='text-xl font-bold'>{title}</h1>
 						{subtitle && (
 							<p
-								className={`text-xs ${action ? 'truncate' : ''} ${
+								className={`truncate text-xs ${
 									isDark ? 'text-neutral-400' : 'text-slate-500'
 								}`}
 							>

@@ -33,16 +33,6 @@ function pathMatches(stepIndex: number, pathname: string) {
 	return rule.test(pathname)
 }
 
-export function playTour(navigate: (path: string) => void) {
-	const { setIsTourCompleted, setTourStep, setShowTour } =
-		useSmetaStore.getState()
-	setIsTourCompleted(false)
-	setShowTour(true)
-	setTourStep(0)
-
-	navigate(trainingPath)
-}
-
 export function InteractiveTour() {
 	const location = useLocation()
 	const navigate = useNavigate()
@@ -84,6 +74,8 @@ export function InteractiveTour() {
 		}
 
 		if (!driverRef.current) {
+			const lifecycle = new AbortController()
+			const { signal } = lifecycle
 			driverRef.current = driver({
 				showProgress: true,
 				animate: true,
@@ -106,7 +98,7 @@ export function InteractiveTour() {
 						popover: {
 							title: 'Создай первое помещение',
 							description: 'Это учебный проект. Нажми на кнопку, чтобы добавить помещение.',
-							side: 'bottom',
+							side: 'top',
 							showButtons: ['close']
 						},
 						onHighlightStarted: (el, _, { driver }) => {
@@ -114,7 +106,7 @@ export function InteractiveTour() {
 							el?.addEventListener(
 								'click',
 								() => setTimeout(() => driver.moveNext(), 300),
-								{ once: true }
+								{ once: true, signal }
 							)
 						}
 					},
@@ -178,7 +170,7 @@ export function InteractiveTour() {
 							el?.addEventListener(
 								'click',
 								() => setTimeout(() => driver.moveNext(), 300),
-								{ once: true }
+								{ once: true, signal }
 							)
 						}
 					},
@@ -201,7 +193,7 @@ export function InteractiveTour() {
 									setTourStep(4)
 									driver.destroy()
 								},
-								{ once: true }
+								{ once: true, signal }
 							)
 						}
 					},
@@ -289,7 +281,7 @@ export function InteractiveTour() {
 								() => {
 									setTimeout(() => driver.moveNext(), 300)
 								},
-								{ once: true }
+								{ once: true, signal }
 							)
 						}
 					},
@@ -325,7 +317,7 @@ export function InteractiveTour() {
 									setTourStep(8)
 									driver.destroy()
 								},
-								{ once: true }
+								{ once: true, signal }
 							)
 						}
 					},
@@ -333,7 +325,7 @@ export function InteractiveTour() {
 					{
 						element: '#secondWorkItem',
 						waitForElement: 5000,
-						disableActiveInteraction: 'clicks',
+						disableActiveInteraction: true,
 						popover: {
 							title: 'Ваша работа',
 							description: 'Появилась в смете',
@@ -346,7 +338,7 @@ export function InteractiveTour() {
 					{
 						element: '#firstWorkItem',
 						waitForElement: 5000,
-						disableActiveInteraction: 'clicks',
+						disableActiveInteraction: true,
 						popover: {
 							title: 'Пример работы',
 							description: 'Появилась для демонстрации',
@@ -364,29 +356,28 @@ export function InteractiveTour() {
 							side: 'bottom',
 							showButtons: ['close']
 						},
-						onHighlightStarted: (_, __, { driver, signal }) => {
+						onHighlightStarted: (_, __, { driver }) => {
 							setTourStep(10)
 							const unsubscribe = useSmetaStore.subscribe((state, previous) => {
 								if (!state.isReorder || previous.isReorder) return
 								unsubscribe()
 								setTimeout(() => {
-									if (!signal?.aborted) driver.moveNext()
+									if (!signal.aborted) driver.moveNext()
 								}, 300)
 							})
-							signal?.addEventListener('abort', unsubscribe, { once: true })
+							signal.addEventListener('abort', unsubscribe, { once: true })
 						}
 					},
 					// 11. Drag & drop
 					{
-						element: '#reorderIcon',
-						allowPageInteraction: true,
+						element: '#homePage',
 						popover: {
 							title: 'Потяни за кнопку',
 							description: 'Перетащи работу',
 							side: 'bottom',
 							showButtons: ['close']
 						},
-						onHighlightStarted: (_, __, { driver, signal }) => {
+						onHighlightStarted: (_, __, { driver }) => {
 							setTourStep(11)
 							const initialOrder =
 								useSmetaStore.getState().places[0]?.works.map(work => work.id).join(',')
@@ -396,11 +387,11 @@ export function InteractiveTour() {
 								if (currentOrder && currentOrder !== initialOrder) {
 									unsubscribe()
 									setTimeout(() => {
-										if (!signal?.aborted) driver.moveNext()
+										if (!signal.aborted) driver.moveNext()
 									}, 300)
 								}
 							})
-							signal?.addEventListener('abort', unsubscribe, { once: true })
+							signal.addEventListener('abort', unsubscribe, { once: true })
 						}
 					},
 					// 12. Сохранить порядок
@@ -452,7 +443,7 @@ export function InteractiveTour() {
 									setTourStep(15)
 									driver.destroy()
 								},
-								{ once: true }
+								{ once: true, signal }
 							)
 						}
 					},
@@ -472,6 +463,7 @@ export function InteractiveTour() {
 				],
 
 				onDestroyed: () => {
+					lifecycle.abort()
 					if (isNavigatingRef.current) return
 					driverRef.current = null
 					setIsTourCompleted(true)

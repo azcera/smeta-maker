@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import {
+	Navigate,
 	createSearchParams,
 	useLocation,
 	useNavigate,
@@ -9,13 +10,14 @@ import {
 import Modal from '../../components/Modal'
 import { trainingProjectId, useSmetaStore } from '../../store/smetaStore'
 import type { ModalMessageType, NormalizedWork, Work } from '../../types'
-import { useProjectPath } from '../projects/ProjectRoute'
+import { useProjectPath } from '../projects/useProjectPath'
 import { WorkFormStep } from './components/WorkFormStep'
 import { WorkSearchStep } from './components/WorkSearchStep'
 import { searchWorks } from './workSearch'
 
 type NewWorkStep = {
 	category: string | null
+	query?: string
 	useTrainingWorks?: boolean
 	form?: Omit<Work, 'id'>
 }
@@ -32,23 +34,28 @@ const trainingWorks: NormalizedWork[] = [
 export default function EditWorkPage() {
 	const { placeId: paramPlaceId, id } = useParams()
 	const [searchParams] = useSearchParams()
+	const projectPath = useProjectPath()
+	const places = useSmetaStore(state => state.places)
+	const location = useLocation()
+	const placeId = paramPlaceId || searchParams.get('placeId')
+	const currentPlace = places.find(place => place.id === placeId)
+	const existing = id ? currentPlace?.works.find(work => work.id === id) : undefined
+	if (!currentPlace || (id && !existing)) return <Navigate to={projectPath} replace />
+	return <WorkEditor key={location.key} placeId={currentPlace.id} placeName={currentPlace.name} existing={existing} />
+}
+
+function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeName: string; existing?: Work }) {
 	const location = useLocation()
 	const navigate = useNavigate()
 	const projectPath = useProjectPath()
 
-	const { places, addWork, updateWork, isDark, dbWorks, dbWorksLoaded, activeProjectId } =
+	const { addWork, updateWork, isDark, dbWorks, activeProjectId } =
 		useSmetaStore()
 
 	const quantityRef = useRef<HTMLInputElement>(null)
 	const nameInputRef = useRef<HTMLInputElement>(null)
 
-	const placeIdFromQuery = searchParams.get('placeId')
-	const placeId = paramPlaceId || placeIdFromQuery || ''
-	const isNew = !id || id === 'new'
-
-	const currentPlace = places.find(p => p.id === placeId)
-	const existing =
-		!isNew && currentPlace ? currentPlace.works.find(w => w.id === id) : null
+	const isNew = !existing
 	const newWorkStep = isNew ? (location.state as NewWorkStep | null) : null
 	const openedCategory = newWorkStep?.category ?? null
 	const useTrainingWorks = activeProjectId === trainingProjectId &&
@@ -58,14 +65,12 @@ export default function EditWorkPage() {
 	const step = isNew && !newWorkStep?.form ? 'search' : 'form'
 
 	// Состояние формы и шагов
-	const [search, setSearch] = useState({ category: openedCategory, query: '' })
+	const [search, setSearch] = useState({ category: openedCategory, query: newWorkStep?.query ?? '' })
 	const query = search.category === openedCategory ? search.query : ''
-	const [name, setName] = useState('')
-	const [unit, setUnit] = useState('комплекс')
-	const [quantity, setQuantity] = useState(0)
-	const [tempQuantity, setTempQuantity] = useState(0)
-	const [price, setPrice] = useState(0)
-	const [fromDb, setFromDb] = useState(false)
+	const [name, setName] = useState(initialWork?.name ?? '')
+	const [unit, setUnit] = useState(initialWork?.unit ?? 'комплекс')
+	const [quantity, setQuantity] = useState(initialWork?.quantity ?? 0)
+	const [price, setPrice] = useState(initialWork?.price ?? 0)
 
 	const [isErrorModal, setIsErrorModal] = useState(false)
 	const [modalMessage, setModalMessage] = useState<ModalMessageType>({
@@ -76,30 +81,19 @@ export default function EditWorkPage() {
 	// Эффекты инициализации и фокусов
 	useEffect(() => {
 		document.title = isNew
-			? 'Создатель смет | Новая работа'
-			: 'Создатель смет | Редактирование работы'
+			? 'Сметовик | Новая работа'
+			: 'Сметовик | Редактирование работы'
 	}, [isNew])
 
 	useEffect(() => {
-		if (initialWork) {
-			setName(initialWork.name)
-			setUnit(initialWork.unit)
-			setQuantity(initialWork.quantity)
-			setTempQuantity(initialWork.quantity)
-			setPrice(initialWork.price)
-			setFromDb(!!initialWork.fromDb)
-		}
-	}, [initialWork])
-
-	useEffect(() => {
-		if (step !== 'search' || !dbWorksLoaded) return
+		if (step !== 'search') return
 		// только если поле реально в DOM; на iOS после navigate
 		// надёжнее фокусировать по клику «Новая работа», но delay помогает
 		const t = setTimeout(() => {
 			nameInputRef.current?.focus({ preventScroll: true })
 		}, 200)
 		return () => clearTimeout(t)
-	}, [step, dbWorksLoaded])
+	}, [step])
 
 	useEffect(() => {
 		if (step !== 'form') return
@@ -125,7 +119,7 @@ export default function EditWorkPage() {
 	}, [catalog, openedCategory, query])
 
 	const openNewWorkStep = (state: NewWorkStep) => {
-		navigate({ search: location.search, hash: location.hash }, { state })
+		navigate({ search: location.search, hash: location.hash }, { state: { query, ...state } })
 	}
 
 	const selectFromDb = (item: NormalizedWork) => {
@@ -135,7 +129,7 @@ export default function EditWorkPage() {
 				name: item.name,
 				unit: item.unit,
 				price: item.price,
-				quantity: 0,
+				quantity: item.unit === 'комплекс' ? 1 : 0,
 				fromDb: true
 			}
 		})
@@ -166,7 +160,7 @@ export default function EditWorkPage() {
 			return
 		}
 
-		if (!quantity || quantity <= 0) {
+		if (unit !== 'комплекс' && (!Number.isFinite(quantity) || quantity <= 0)) {
 			setModalMessage({
 				title: 'Ошибка',
 				description: 'Количество не может быть меньше или равным 0.'
@@ -175,12 +169,12 @@ export default function EditWorkPage() {
 			return
 		}
 
-		const workData = { name, unit, quantity, price, fromDb }
+		const workData = { name: name.trim(), unit, quantity: unit === 'комплекс' ? 1 : quantity, price, fromDb: !!initialWork?.fromDb }
 
 		if (isNew) {
 			addWork(placeId, workData)
-		} else if (id) {
-			updateWork(placeId, id, workData)
+		} else {
+			updateWork(placeId, existing.id, workData)
 		}
 
 		navigate(
@@ -203,7 +197,7 @@ export default function EditWorkPage() {
 					onSelectCategory={category => openNewWorkStep({ category, useTrainingWorks })}
 					filteredWorks={filtered}
 					isDark={isDark}
-					currentPlaceName={currentPlace?.name}
+					currentPlaceName={placeName}
 					onBack={handleSearchBack}
 					onSelectWork={selectFromDb}
 					onGoToManual={goToManual}
@@ -213,7 +207,7 @@ export default function EditWorkPage() {
 				<WorkFormStep
 					isNew={isNew}
 					isDark={isDark}
-					currentPlaceName={currentPlace?.name}
+					currentPlaceName={placeName}
 					name={name}
 					setName={setName}
 					unit={unit}
@@ -222,8 +216,6 @@ export default function EditWorkPage() {
 					setQuantity={setQuantity}
 					price={price}
 					setPrice={setPrice}
-					tempQuantity={tempQuantity}
-					setTempQuantity={setTempQuantity}
 					quantityRef={quantityRef}
 					onBack={() => (isNew ? navigate(-1) : navigate(projectPath))}
 					onSubmit={handleSubmit}

@@ -1,33 +1,27 @@
 import { useSmetaStore } from '../store/smetaStore'
 import type { DbWork, NormalizedWork } from '../types'
 
-const API_URL = import.meta.env.VITE_API_URL
+import { API_URL } from './apiUrl'
+import { accountFetch } from './authApi'
 
 /** Получить все работы из БД */
 export async function fetchWorks(): Promise<{
 	works: DbWork[]
 	units: string[]
 }> {
-	const resWorks = await fetch(`${API_URL}/works`)
-	if (!resWorks.ok) {
-		throw new Error('Не удалось загрузить список работ')
+	const [resWorks, resUnits] = await Promise.all([
+		fetch(`${API_URL}/works`),
+		fetch(`${API_URL}/units`)
+	])
+	if (!resWorks.ok) throw new Error('Не удалось загрузить список работ')
+	if (!resUnits.ok) throw new Error('Не удалось загрузить список единиц измерения')
+	const [dataWorks, dataUnits] = await Promise.all([resWorks.json(), resUnits.json()])
+	if (!Array.isArray(dataWorks) || !Array.isArray(dataUnits)) {
+		throw new Error('Каталог вернул данные в неподдерживаемом формате')
 	}
-
-	const dataWorks = await resWorks.json()
-
-	const resUnits = await fetch(`${API_URL}/units`)
-	if (!resUnits.ok) {
-		throw new Error('Не удалось загрузить список единиц измерения')
-	}
-
-	const dataUnits = await resUnits.json()
 	return {
-		works: Array.isArray(dataWorks) ? dataWorks : [],
-		units: Array.isArray(dataUnits)
-			? dataUnits
-					.map(row => row.izmer)
-					.filter((unit): unit is string => typeof unit === 'string')
-			: []
+		works: dataWorks,
+		units: dataUnits.map(row => row?.izmer).filter((unit): unit is string => typeof unit === 'string')
 	}
 }
 
@@ -37,7 +31,7 @@ export function normalizeDbWork(item: DbWork): NormalizedWork {
 		id: item._id,
 		name: item.vid || 'Без названия',
 		unit: item.izmer || 'шт.',
-		price: Number(item.price) || 0,
+		price: Number(String(item.price).replace(/\s/g, '').replace(',', '.')) || 0,
 		category: item.kategor || ''
 	}
 }
@@ -62,10 +56,10 @@ export async function getLastUpdateTime(): Promise<number | null> {
 		throw new Error('Не удалось прочитать время обновления')
 	}
 
-	const { dbUpdateTime } = useSmetaStore.getState()
+	const { dbUpdateTime, dbWorks } = useSmetaStore.getState()
 
 	// Если локального времени нет или серверная база новее
-	if (dbUpdateTime === null || serverTime > dbUpdateTime) {
+	if (dbUpdateTime === null || dbWorks.length === 0 || serverTime > dbUpdateTime) {
 		return serverTime
 	}
 
@@ -81,8 +75,7 @@ export async function generateSmeta(payload: {
 	transportCost?: number
 	trashCost?: number
 }) {
-	const res = await fetch(`${API_URL}/make-smeta`, {
-		method: 'POST',
+	const res = await accountFetch('/make-smeta', {
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(payload)
 	})

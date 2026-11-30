@@ -1,11 +1,58 @@
 import { nanoid } from 'nanoid'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { fetchWorks, getLastUpdateTime, normalizeDbWork } from '../api/smetaApi'
 import type { NormalizedWork, Place, PlacesArray, Work } from '../types'
 
 export type ViewTypes = 'TOTAL' | 'QUANTITY'
 export const trainingProjectId = 'training'
+const legacyStorageKey = 'smeta-storage'
+const themeStorageKey = 'smeta-theme'
+let storageAccount: string | null = null
+let skipAccountWrite = false
+
+function withoutSavingAccount(update: () => void) {
+	const previous = skipAccountWrite
+	skipAccountWrite = true
+	try {
+		update()
+	} finally {
+		skipAccountWrite = previous
+	}
+}
+
+function parseTheme(value: string | null) {
+	if (value === 'dark') return true
+	if (value === 'light') return false
+}
+
+function readStoredTheme() {
+	try {
+		return parseTheme(localStorage.getItem(themeStorageKey))
+	} catch {
+		return undefined
+	}
+}
+
+function readLegacyTheme() {
+	try {
+		const value = JSON.parse(localStorage.getItem(legacyStorageKey) ?? 'null')?.state?.isDark
+		return typeof value === 'boolean' ? value : undefined
+	} catch {
+		return undefined
+	}
+}
+
+let browserTheme = readStoredTheme()
+
+function rememberTheme(isDark: boolean) {
+	browserTheme = isDark
+	try {
+		localStorage.setItem(themeStorageKey, isDark ? 'dark' : 'light')
+	} catch {
+		// Theme switching still works when browser storage is unavailable.
+	}
+}
 
 interface ProjectData {
 	objectName: string
@@ -149,8 +196,11 @@ export const useSmetaStore = create<SmetaStore>()(
 
 			setTrashCost: value => get().updateProject({ trashCost: value }),
 
-			isDark: true,
-			setDark: value => set({ isDark: value }),
+			isDark: browserTheme ?? readLegacyTheme() ?? true,
+			setDark: value => {
+				rememberTheme(value)
+				withoutSavingAccount(() => set({ isDark: value }))
+			},
 
 			setIsTransportCost: value =>
 				get().updateProject({
@@ -195,7 +245,7 @@ export const useSmetaStore = create<SmetaStore>()(
 			isReorder: false,
 			setIsReorder: value => set({ isReorder: value }),
 
-			dbUnits: [],
+			dbUnits: ['комплекс', 'шт.', 'м', 'м²', 'м³'],
 			dbUnitsLoaded: false,
 
 			dbWorks: [],
@@ -215,7 +265,7 @@ export const useSmetaStore = create<SmetaStore>()(
 				})),
 
 			addParsedWorks: (parsedWorks, changes) => {
-				let arrayPlace: Place[] = []
+				const arrayPlace: Place[] = []
 				Object.entries(parsedWorks).forEach(place =>
 					arrayPlace.push({
 						id: nanoid(),
@@ -328,7 +378,7 @@ export const useSmetaStore = create<SmetaStore>()(
 						dbWorks: works.map(normalizeDbWork),
 						dbWorksLoaded: true,
 
-						dbUnits: [...units, 'комплекс'],
+						dbUnits: [...new Set([...units, 'комплекс'])],
 						dbUnitsLoaded: true,
 
 						dbUpdateTime: serverTime
@@ -361,7 +411,15 @@ export const useSmetaStore = create<SmetaStore>()(
 		}),
 
 		{
-			name: 'smeta-storage',
+			name: legacyStorageKey,
+			skipHydration: true,
+			storage: createJSONStorage(() => ({
+				getItem: key => localStorage.getItem(key),
+				setItem: (key, value) => {
+					if (storageAccount && !skipAccountWrite) localStorage.setItem(key, value)
+				},
+				removeItem: key => localStorage.removeItem(key)
+			})),
 			version: 1,
 			migrate: persisted => {
 				const {
@@ -372,7 +430,7 @@ export const useSmetaStore = create<SmetaStore>()(
 					isTransportCost = false,
 					isTrashCost = false,
 					importedTable = null,
-					isDark = true,
+					isDark,
 					viewType = 'TOTAL',
 					dbWorks = [],
 					isSearchMethod = true,
@@ -400,9 +458,12 @@ export const useSmetaStore = create<SmetaStore>()(
 					isDark, viewType, dbWorks, isSearchMethod, isTourCompleted, dbUnits, dbUpdateTime, isSolidView
 				}
 			},
+			merge: (persisted, current) => {
+				const { isDark, ...saved } = (persisted ?? {}) as Partial<SmetaStore>
+				return { ...current, ...saved, isDark: browserTheme ?? (typeof isDark === 'boolean' ? isDark : current.isDark) }
+			},
 			partialize: state => ({
 				projects: state.projects,
-				isDark: state.isDark,
 				viewType: state.viewType,
 				dbWorks: state.dbWorks,
 				isSearchMethod: state.isSearchMethod,
@@ -414,3 +475,50 @@ export const useSmetaStore = create<SmetaStore>()(
 		}
 	)
 )
+
+export async function selectStorageAccount(account: string | null) {
+	if (storageAccount === account) return
+	withoutSavingAccount(() => {
+		const { isDark } = useSmetaStore.getState()
+		useSmetaStore.setState({ ...useSmetaStore.getInitialState(), isDark }, true)
+	})
+	storageAccount = account
+	if (account) {
+		useSmetaStore.persist.setOptions({ name: `${legacyStorageKey}:${account}` })
+		await useSmetaStore.persist.rehydrate()
+		if (storageAccount === account && browserTheme === undefined) {
+			rememberTheme(useSmetaStore.getState().isDark)
+		}
+	}
+}
+
+export function syncBrowserTheme(event: StorageEvent) {
+	if (event.key !== themeStorageKey) return
+	const isDark = parseTheme(event.newValue)
+	browserTheme = isDark
+	if (isDark !== undefined) withoutSavingAccount(() => useSmetaStore.setState({ isDark }))
+}
+
+export function hasLegacyEstimates() {
+	try {
+		return localStorage.getItem(legacyStorageKey) !== null
+	} catch {
+		return false
+	}
+}
+
+export async function moveLegacyEstimates() {
+	const account = storageAccount
+	const raw = localStorage.getItem(legacyStorageKey)
+	if (!account || !raw) return
+	const { state, version } = JSON.parse(raw)
+	const options = useSmetaStore.persist.getOptions()
+	if (version !== undefined && version !== 0 && version !== options.version) {
+		throw new Error('Версия прежних смет не поддерживается.')
+	}
+	const data = version === options.version ? state : await options.migrate?.(state, 0)
+	if (storageAccount !== account) throw new Error('Аккаунт изменился.')
+	const projects = useSmetaStore.getState().projects
+	useSmetaStore.setState({ projects: { ...data?.projects, ...projects } })
+	localStorage.removeItem(legacyStorageKey)
+}

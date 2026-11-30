@@ -2,11 +2,6 @@ import { useLayoutEffect } from 'react'
 import { Navigate, Outlet, useParams } from 'react-router-dom'
 import { trainingProjectId, useSmetaStore } from '../../store/smetaStore'
 
-export function useProjectPath() {
-	const { projectId } = useParams()
-	return `/projects/${projectId}`
-}
-
 export default function ProjectRoute() {
 	const { projectId } = useParams()
 	const { projects, activeProjectId, openProject, showTour } = useSmetaStore()

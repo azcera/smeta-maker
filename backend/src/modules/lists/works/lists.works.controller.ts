@@ -10,5 +10,5 @@ export const getWorks = asyncHandler(async (req: Request, res: Response) => {
 	// Передаем в сервис уже проверенный объект
 	const data = await fetchWorks(validatedQuery)
 
-	res.json(data ?? [])
+	res.set('Cache-Control', 'public, max-age=60, s-maxage=300').json(data ?? [])
 })

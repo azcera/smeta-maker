@@ -54,6 +54,10 @@ export default function Switcher({
 				</div>
 
 				<button
+					type="button"
+					role="switch"
+					aria-label={title}
+					aria-checked={switchable}
 					onClick={() => setSwitchable(!switchable)}
 					className={` w-12 h-7 rounded-full transition-colors relative cursor-pointer ${
 						switchable ? 'bg-blue-600' : 'bg-slate-300'
@@ -72,9 +76,11 @@ export default function Switcher({
 						className={`flex items-center mt-5 space-x-5 ${switchable ? 'opacity-100' : 'opacity-30'}`}
 					>
 						<input
-							type='text'
+							type='number'
+							aria-label={title + ', ₽'}
+							step='any'
 							disabled={!switchable}
-							inputMode='numeric'
+							inputMode='decimal'
 							min='0'
 							value={inputValue}
 							onChange={onInputChange}

@@ -11,11 +11,16 @@
 		"build:frontend": "npm run build --prefix frontend",
 		"build:backend": "npm run build --prefix backend",
 		"build": "npm run build:backend && npm run build:frontend",
-		"start": "cross-env NODE_ENV=production npm run build:all && node backend/dist/index.js",
+		"start": "npm run build && cross-env NODE_ENV=production npm run start --workspace backend",
 		"dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
 		"dev:backend": "cross-env NODE_ENV=development npm run dev --prefix backend",
 		"dev:frontend": "npm run dev --prefix frontend -- --host",
 		"zip:backend": "npm run zip --prefix backend"
+	},
+	"overrides": {
+		"exceljs": {
+			"uuid": "11.1.1"
+		}
 	},
 	"devDependencies": {
 		"concurrently": "^10.0.5",

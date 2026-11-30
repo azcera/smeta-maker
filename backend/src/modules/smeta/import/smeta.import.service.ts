@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { validateWorkbook } from './validateWorkbook'
 import { AppError } from '../../../utils/appError'
 import { unitAdapter } from '../../../utils/unitAdapter'
 import { uploadSmetaResultSchema, type SmetaItem } from './smeta.import.schema'
@@ -52,8 +53,10 @@ function getNumber(cell: ExcelJS.Cell) {
 export const uploadSmeta = async (file: Buffer) => {
 	const workbook = new ExcelJS.Workbook()
 	try {
-		await workbook.xlsx.load(file as any)
-	} catch {
+		await validateWorkbook(file)
+		await workbook.xlsx.load(file as unknown as Parameters<typeof workbook.xlsx.load>[0])
+	} catch (error) {
+		if (error instanceof AppError) throw error
 		throw new AppError(
 			'Не удалось прочитать Excel. Пересохраните смету в формате .xlsx и загрузите снова.',
 			400
@@ -102,7 +105,7 @@ export const uploadSmeta = async (file: Buffer) => {
 	function saveSection(confirmedBySubtotal = false) {
 		if (!section) return
 		const { name, row, merged, firstNumber, works } = section
-		if (!confirmedBySubtotal && !(merged && (!works.length || firstNumber === '1'))) {
+		if (!confirmedBySubtotal && !(merged && (!works.length || !columns.number || firstNumber === '1'))) {
 			rowError(row, 'Не удалось подтвердить заголовок помещения.')
 		}
 		if (works.length) {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Header } from '../../components/layout/Header'
 import Modal from '../../components/Modal'
-import { useProjectPath } from '../projects/ProjectRoute'
+import { useProjectPath } from '../projects/useProjectPath'
 import { buildDraft, formatMoney } from './aiDraft'
 import type { AiReply } from './aiDraft'
 import { applyDraft, chooseRate, discardDraft, resetChat, sendChatMessage, setChatText, touchChat, useAiChat } from './chatSession'
@@ -106,7 +106,7 @@ export default function AiEstimatePage() {
 	const requestInput = useRef<HTMLTextAreaElement>(null)
 
 	useEffect(() => {
-		document.title = 'Создатель смет | Сметовик'
+		document.title = 'Сметовик | ИИ-помощник'
 		touchChat()
 		const onVisible = () => { if (!document.hidden) touchChat() }
 		document.addEventListener('visibilitychange', onVisible)

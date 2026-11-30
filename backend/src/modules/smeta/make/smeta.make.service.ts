@@ -79,7 +79,7 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 			row.getCell(3).value = work.unit || ''
 			row.getCell(4).value = quantity
 			row.getCell(5).value = price
-			row.getCell(5).numFmt = '#,##0"р."'
+			row.getCell(5).numFmt = '#,##0.00" ₽"'
 
 			total += quantity * price
 
@@ -149,7 +149,7 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 				italic: true
 			}
 
-			subtotalRow.getCell(6).numFmt = '#,##0"р."'
+			subtotalRow.getCell(6).numFmt = '#,##0.00" ₽"'
 
 			applyRowAlignment(subtotalRow, true)
 
