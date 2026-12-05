@@ -84,7 +84,7 @@ export default function ProjectsPage() {
 			)}
 
 			<Link
-				to='/rates'
+				to='/catalog/rates'
 				className='flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gray-200 px-4 font-semibold text-slate-800 hover:bg-gray-300 dark:bg-neutral-800 dark:text-white dark:hover:bg-neutral-700'
 			>
 				<List size={20} aria-hidden='true' />
