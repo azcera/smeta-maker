@@ -7,6 +7,8 @@ interface Props {
 	backLabel?: string
 	title: string
 	subtitle?: string
+	selectableSubtitle?: boolean
+	backButtonClassName?: string
 	headerClasses?: string
 	child?: ReactElement
 	action?: ReactElement
@@ -16,6 +18,8 @@ export function Header({
 	onBackClick,
 	backLabel = 'Назад',
 	subtitle,
+	selectableSubtitle,
+	backButtonClassName,
 	title,
 	headerClasses,
 	child,
@@ -25,7 +29,7 @@ export function Header({
 
 	return (
 		<div
-			className={`select-none fixed top-0 left-0 right-0 z-20 px-4 pb-4 space-y-4 ${
+			className={`fixed top-0 left-0 right-0 z-20 px-4 pb-4 space-y-4 ${
 				isDark ? 'bg-neutral-950' : 'bg-slate-100'
 			} ${headerClasses ?? ''}`}
 			style={{
@@ -41,7 +45,7 @@ export function Header({
 						type='button'
 						onClick={onBackClick}
 						aria-label={backLabel}
-						className={`p-2 -ml-2 shrink-0 rounded-xl cursor-pointer ${
+						className={`${backButtonClassName ?? 'p-2 -ml-2'} shrink-0 rounded-xl cursor-pointer ${
 							isDark ? 'hover:bg-neutral-800' : 'hover:bg-slate-200'
 						}`}
 					>
@@ -51,7 +55,7 @@ export function Header({
 						<h1 className='text-xl font-bold'>{title}</h1>
 						{subtitle && (
 							<p
-								className={`truncate text-xs ${
+								className={`truncate text-xs ${selectableSubtitle ? 'select-text' : ''} ${
 									isDark ? 'text-neutral-400' : 'text-slate-500'
 								}`}
 							>

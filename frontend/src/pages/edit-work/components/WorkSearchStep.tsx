@@ -16,7 +16,8 @@ interface WorkSearchStepProps {
 	currentPlaceName?: string
 	onBack: () => void
 	onSelectWork: (item: NormalizedWork) => void
-	onGoToManual: () => void
+	onGoToManual?: () => void
+	isReplacing: boolean
 	nameInputRef: React.RefObject<HTMLInputElement | null>
 }
 
@@ -31,14 +32,16 @@ export function WorkSearchStep({
 	onBack,
 	onSelectWork,
 	onGoToManual,
+	isReplacing,
 	nameInputRef
 }: WorkSearchStepProps) {
 	const [isHeaderVisible, setIsHeaderVisible] = useState(true)
 	const [isInputFocused, setIsInputFocused] = useState(false)
 	const lastScrollY = useRef(0)
 	const { isSearchMethod } = useSmetaStore()
+	const showSearch = isSearchMethod || isReplacing
 
-	const inputClass = `w-full px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
+	const inputClass = `w-full min-h-[54px] px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
 		isDark
 			? 'bg-neutral-900 border border-neutral-700 text-white placeholder:text-neutral-500'
 			: 'bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400'
@@ -78,7 +81,9 @@ export function WorkSearchStep({
 			<Header
 				onBackClick={onBack}
 				subtitle={currentPlaceName}
-				title='Новая работа'
+				selectableSubtitle
+				backButtonClassName='grid size-11 place-items-center'
+				title={isReplacing ? 'Замена работы' : 'Новая работа'}
 				headerClasses={`${
 					isInputFocused
 						? 'translate-y-0 opacity-100 transition-none'
@@ -90,7 +95,7 @@ export function WorkSearchStep({
 				}`}
 				child={
 					<>
-						{isSearchMethod ? (
+						{showSearch ? (
 							<div className='relative'>
 								<Search
 									className={`absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}
@@ -118,9 +123,9 @@ export function WorkSearchStep({
 				onScroll={handleScroll}
 				className='app-scroll px-4 no-scrollbar flex flex-col w-full flex-1 min-h-0 space-y-2 pb-10'
 				style={{
-					paddingTop: isSearchMethod
-						? 'calc(122px + 1rem + env(safe-area-inset-top, 0px))'
-						: 'calc(56px + 1rem + env(safe-area-inset-top, 0px))'
+					paddingTop: showSearch
+						? 'calc(142px + env(safe-area-inset-top, 0px))'
+						: 'calc(72px + env(safe-area-inset-top, 0px))'
 				}}
 			>
 				{(queryLength > 1 || (queryLength === 0 && openedCategory !== null)) &&
@@ -137,13 +142,14 @@ export function WorkSearchStep({
 						<CategoryComponent
 							key={c}
 							item={c}
-								onSelectCategory={() => onSelectCategory(c)}
+							onSelectCategory={() => onSelectCategory(c)}
 						/>
 					))}
-				{queryLength === 0 && openedCategory === null && (
+				{queryLength === 0 && openedCategory === null && onGoToManual && (
 					<button
+						type='button'
 						onClick={onGoToManual}
-						className='px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium cursor-pointer'
+						className='min-h-12 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium cursor-pointer'
 					>
 						Создать вручную
 					</button>
@@ -164,13 +170,21 @@ export function WorkSearchStep({
 						>
 							Ничего не найдено
 						</p>
-						<button
-							onClick={onGoToManual}
-							className='px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium cursor-pointer'
-						>
-							Создать вручную
-						</button>
+						{onGoToManual && (
+							<button
+								type='button'
+								onClick={onGoToManual}
+								className='min-h-12 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium cursor-pointer'
+							>
+								Создать вручную
+							</button>
+						)}
 					</div>
+				)}
+				{isReplacing && queryLength === 0 && filteredWorks.length === 0 && (
+					<p role='status' className='py-6 text-center text-sm text-slate-600 dark:text-neutral-400'>
+						Расценки пока недоступны
+					</p>
 				)}
 			</div>
 		</div>

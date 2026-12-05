@@ -72,6 +72,7 @@ export async function generateSmeta(payload: {
 		string,
 		{ name: string; unit: string; quantity: number; price: number }[]
 	>
+	includePlaceTotals?: boolean
 	transportCost?: number
 	trashCost?: number
 }) {

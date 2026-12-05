@@ -15,11 +15,12 @@ import { WorkFormStep } from './components/WorkFormStep'
 import { WorkSearchStep } from './components/WorkSearchStep'
 import { searchWorks } from './workSearch'
 
-type NewWorkStep = {
+type WorkStep = {
 	category: string | null
 	query?: string
 	useTrainingWorks?: boolean
 	form?: Omit<Work, 'id'>
+	replacing?: boolean
 }
 
 const trainingWorks: NormalizedWork[] = [
@@ -41,7 +42,7 @@ export default function EditWorkPage() {
 	const currentPlace = places.find(place => place.id === placeId)
 	const existing = id ? currentPlace?.works.find(work => work.id === id) : undefined
 	if (!currentPlace || (id && !existing)) return <Navigate to={projectPath} replace />
-	return <WorkEditor key={location.key} placeId={currentPlace.id} placeName={currentPlace.name} existing={existing} />
+	return <WorkEditor key={existing?.id ?? location.key} placeId={currentPlace.id} placeName={currentPlace.name} existing={existing} />
 }
 
 function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeName: string; existing?: Work }) {
@@ -56,21 +57,24 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 	const nameInputRef = useRef<HTMLInputElement>(null)
 
 	const isNew = !existing
-	const newWorkStep = isNew ? (location.state as NewWorkStep | null) : null
-	const openedCategory = newWorkStep?.category ?? null
+	const navigationStep = location.state as WorkStep | null
+	const isReplacing = !isNew && navigationStep?.replacing === true
+	const workStep = isNew || isReplacing ? navigationStep : null
+	const openedCategory = workStep?.category ?? null
 	const useTrainingWorks = activeProjectId === trainingProjectId &&
-		(dbWorks.length === 0 || newWorkStep?.useTrainingWorks === true)
+		(dbWorks.length === 0 || workStep?.useTrainingWorks === true)
 	const catalog = useTrainingWorks ? trainingWorks : dbWorks
-	const initialWork = isNew ? newWorkStep?.form : existing
-	const step = isNew && !newWorkStep?.form ? 'search' : 'form'
+	const initialWork = isNew ? workStep?.form : existing
+	const step = isReplacing || (isNew && !initialWork) ? 'search' : 'form'
 
 	// Состояние формы и шагов
-	const [search, setSearch] = useState({ category: openedCategory, query: newWorkStep?.query ?? '' })
-	const query = search.category === openedCategory ? search.query : ''
+	const [search, setSearch] = useState({ key: location.key, query: workStep?.query ?? '' })
+	const query = search.key === location.key ? search.query : workStep?.query ?? ''
 	const [name, setName] = useState(initialWork?.name ?? '')
 	const [unit, setUnit] = useState(initialWork?.unit ?? 'комплекс')
 	const [quantity, setQuantity] = useState(initialWork?.quantity ?? 0)
 	const [price, setPrice] = useState(initialWork?.price ?? 0)
+	const [fromDb, setFromDb] = useState(Boolean(initialWork?.fromDb))
 
 	const [isErrorModal, setIsErrorModal] = useState(false)
 	const [modalMessage, setModalMessage] = useState<ModalMessageType>({
@@ -80,20 +84,20 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 
 	// Эффекты инициализации и фокусов
 	useEffect(() => {
-		document.title = isNew
-			? 'Сметовик | Новая работа'
-			: 'Сметовик | Редактирование работы'
-	}, [isNew])
+		document.title = isReplacing
+			? 'Сметовик | Замена работы'
+			: isNew ? 'Сметовик | Новая работа' : 'Сметовик | Редактирование работы'
+	}, [isNew, isReplacing])
 
 	useEffect(() => {
-		if (step !== 'search') return
+		if (step !== 'search' || isReplacing) return
 		// только если поле реально в DOM; на iOS после navigate
 		// надёжнее фокусировать по клику «Новая работа», но delay помогает
 		const t = setTimeout(() => {
 			nameInputRef.current?.focus({ preventScroll: true })
 		}, 200)
 		return () => clearTimeout(t)
-	}, [step])
+	}, [step, isReplacing])
 
 	useEffect(() => {
 		if (step !== 'form') return
@@ -118,13 +122,24 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 		return searchWorks(works, query)
 	}, [catalog, openedCategory, query])
 
-	const openNewWorkStep = (state: NewWorkStep) => {
-		navigate({ search: location.search, hash: location.hash }, { state: { query, ...state } })
+	const openWorkStep = (state: WorkStep) => {
+		navigate({ search: location.search, hash: location.hash }, { state })
 	}
 
 	const selectFromDb = (item: NormalizedWork) => {
-		openNewWorkStep({
+		if (isReplacing) {
+			setName(item.name)
+			setUnit(item.unit)
+			setPrice(item.price)
+			if (item.unit === 'комплекс') setQuantity(1)
+			setFromDb(true)
+			navigate(openedCategory === null ? -1 : -2)
+			return
+		}
+
+		openWorkStep({
 			category: openedCategory,
+			query,
 			form: {
 				name: item.name,
 				unit: item.unit,
@@ -136,14 +151,15 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 	}
 
 	const goToManual = () => {
-		openNewWorkStep({
+		openWorkStep({
 			category: openedCategory,
+			query,
 			form: { name: query, unit, price, quantity: 1, fromDb: false }
 		})
 	}
 
 	const handleSearchBack = () => {
-		if (openedCategory !== null) {
+		if (isReplacing || openedCategory !== null) {
 			navigate(-1)
 			return
 		}
@@ -169,7 +185,7 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 			return
 		}
 
-		const workData = { name: name.trim(), unit, quantity: unit === 'комплекс' ? 1 : quantity, price, fromDb: !!initialWork?.fromDb }
+		const workData = { name: name.trim(), unit, quantity: unit === 'комплекс' ? 1 : quantity, price, fromDb }
 
 		if (isNew) {
 			addWork(placeId, workData)
@@ -191,16 +207,18 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 		<>
 			{step === 'search' ? (
 				<WorkSearchStep
+					key={location.key}
 					query={query}
-					setQuery={query => setSearch({ category: openedCategory, query })}
+					setQuery={query => setSearch({ key: location.key, query })}
 					openedCategory={openedCategory}
-					onSelectCategory={category => openNewWorkStep({ category, useTrainingWorks })}
+					onSelectCategory={category => openWorkStep({ category, query, useTrainingWorks, replacing: isReplacing })}
 					filteredWorks={filtered}
 					isDark={isDark}
 					currentPlaceName={placeName}
 					onBack={handleSearchBack}
 					onSelectWork={selectFromDb}
-					onGoToManual={goToManual}
+					onGoToManual={isReplacing ? undefined : goToManual}
+					isReplacing={isReplacing}
 					nameInputRef={nameInputRef}
 				/>
 			) : (
@@ -219,6 +237,7 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 					quantityRef={quantityRef}
 					onBack={() => (isNew ? navigate(-1) : navigate(projectPath))}
 					onSubmit={handleSubmit}
+					onReplace={isNew ? undefined : () => openWorkStep({ category: null, replacing: true })}
 				/>
 			)}
 

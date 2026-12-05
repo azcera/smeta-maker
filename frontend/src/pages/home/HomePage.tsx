@@ -1,8 +1,8 @@
-// pages/HomePage.tsx
-import { DoorOpen } from 'lucide-react'
+import { House, Plus, Settings } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
 	createSearchParams,
+	Link,
 	useNavigate
 } from 'react-router-dom'
 import Modal from '../../components/Modal'
@@ -20,6 +20,7 @@ export default function HomePage() {
 	const projectPath = useProjectPath()
 	const {
 		places,
+		objectName,
 		transportCost,
 		trashCost,
 		isDark,
@@ -66,51 +67,32 @@ export default function HomePage() {
 		})
 	}
 
-	const [canReorder, setCanReorder] = useState(true)
-
-	useEffect(() => {
-		const container = scrollContainerRef.current
-		if (!container) return
-
-		let scrollTimer: ReturnType<typeof setTimeout> | undefined
-		const handleScrollEnd = () => {
-			clearTimeout(scrollTimer)
-			setCanReorder(true)
-		}
-		const handleScroll = () => {
-			setCanReorder(false)
-			clearTimeout(scrollTimer)
-			scrollTimer = setTimeout(handleScrollEnd, 180)
-		}
-
-		container.addEventListener('scroll', handleScroll, { passive: true })
-		container.addEventListener('scrollend', handleScrollEnd)
-
-		return () => {
-			container.removeEventListener('scroll', handleScroll)
-			container.removeEventListener('scrollend', handleScrollEnd)
-			clearTimeout(scrollTimer)
-		}
-	}, [])
+	const headerActionClass = 'grid size-11 shrink-0 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
 
 	return (
 		<div
 			id='homePage'
-			onClick={() => setIsReorder(false)}
 			className={`max-w-md mx-auto flex flex-col h-full overflow-hidden relative w-full ${
 				isDark ? 'bg-neutral-950' : 'bg-slate-100'
 			}`}
 			style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
 		>
+			<header className='flex shrink-0 items-center gap-2 px-4 pb-1'>
+				<Link to='/' aria-label='На главную' onClick={() => setIsReorder(false)} className={headerActionClass}>
+					<House size={20} aria-hidden='true' />
+				</Link>
+				<h1 className='min-w-0 flex-1 truncate text-lg font-bold'>
+					{objectName.trim() ? <span className='select-text'>{objectName}</span> : 'Смета'}
+				</h1>
+				<Link id='settingsButton' to={`${projectPath}/settings`} aria-label='Настройки' onClick={() => setIsReorder(false)} className={headerActionClass}>
+					<Settings size={20} aria-hidden='true' />
+				</Link>
+			</header>
 			<div
 				ref={scrollContainerRef}
-				className='app-scroll no-scrollbar flex flex-col min-h-0 items-center w-full flex-1 space-y-5 px-4'
-				style={{
-					paddingBottom: 'calc(120px + env(safe-area-inset-bottom, 0px))'
-				}}
+				className='app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 pb-4'
 			>
 				<PlaceList
-					canReorder={canReorder}
 					places={places}
 					isDark={isDark}
 					onRemovePlace={removePlace}
@@ -118,15 +100,13 @@ export default function HomePage() {
 				/>
 				<button
 					id='addPlaceButton'
+					type='button'
+					aria-label='Добавить помещение'
 					onClick={() => setShowAddPlace(true)}
-					className={`shrink-0 w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-colors cursor-pointer ${
-						isDark
-							? 'bg-neutral-800 border border-neutral-700 hover:bg-neutral-700'
-							: 'bg-white border border-slate-200 hover:bg-slate-50 text-slate-800'
-					}`}
-					title='Добавить помещение'
+					className='flex min-h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 font-semibold hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800'
 				>
-					<DoorOpen className='w-7 h-7' aria-hidden='true' />
+					<Plus size={20} aria-hidden='true' />
+					Помещение
 				</button>
 			</div>
 

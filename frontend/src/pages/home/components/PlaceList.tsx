@@ -1,20 +1,22 @@
 import {
-	closestCenter,
 	DndContext,
 	DragOverlay,
 	PointerSensor,
+	pointerWithin,
+	useDroppable,
 	useSensor,
 	useSensors,
+	type CollisionDetection,
 	type DragEndEvent,
 	type DragStartEvent
 } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Eye, EyeClosed, Pencil, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import Modal from '../../../components/Modal'
 import PlaceModal from '../../../components/PlaceModal'
 import { useSmetaStore } from '../../../store/smetaStore'
 import type { Place, Work } from '../../../types'
+import { ActionsMenu } from './ActionsMenu'
 import WorkItem from './WorksItem'
 
 interface PlaceListProps {
@@ -22,19 +24,55 @@ interface PlaceListProps {
 	isDark: boolean
 	onRemovePlace: (id: string) => void
 	onAddWorkClick: (placeId: string) => void
-	canReorder: boolean
+}
+
+const detectDrop: CollisionDetection = args => {
+	const pointer = args.pointerCoordinates
+	if (!pointer) return []
+
+	const hits = pointerWithin(args)
+	const work = hits.find(hit => hit.data?.droppableContainer.data.current?.workId)
+	const place = hits[0]
+	const placeId = place?.data?.droppableContainer.data.current?.placeId
+	if (!placeId) return []
+
+	// A gap between cards belongs to the nearest card in that room.
+	const target = work ?? args.droppableContainers
+		.flatMap(container => {
+			const data = container.data.current
+			const rect = args.droppableRects.get(container.id)
+			if (!rect || !data?.workId || data.placeId !== placeId) return []
+			const distance = Math.abs(pointer.y - (rect.top + rect.height / 2))
+			return [{ id: container.id, data: { droppableContainer: container, value: distance } }]
+		})
+		.sort((a, b) => a.data.value - b.data.value)[0]
+
+	if (!target) return [place]
+	const bounds = args.droppableRects.get(target.id)
+	const after = bounds && pointer.y > bounds.top + bounds.height / 2
+	return [{ ...target, data: { ...target.data, after } }]
+}
+
+function PlaceDropTarget({ id, enabled, children }: { id: string; enabled: boolean; children: ReactNode }) {
+	const { isOver, setNodeRef } = useDroppable({ id: `place:${id}`, data: { placeId: id }, disabled: !enabled })
+	return (
+		<div ref={setNodeRef} className={`w-full max-w-md space-y-3 rounded-2xl ${isOver ? 'ring-2 ring-blue-500 ring-inset' : ''}`}>
+			{children}
+		</div>
+	)
 }
 
 export function PlaceList({
 	places,
 	isDark,
 	onRemovePlace,
-	onAddWorkClick,
-	canReorder
+	onAddWorkClick
 }: PlaceListProps) {
 	const {
 		isReorder,
-		reorderWork,
+		setIsReorder,
+		moveWork,
+		includePlaceTotals,
 		collapsedIds,
 		toggleCollapse,
 		removeCollapse
@@ -51,41 +89,27 @@ export function PlaceList({
 
 	const sensors = useSensors(
 		useSensor(PointerSensor, {
-			activationConstraint: {
-				distance: 8
-			},
-			disabled: !canReorder
+			activationConstraint: { distance: 8 }
 		})
 	)
 
-	const handleDragStart = (event: DragStartEvent) => {
-		const { active } = event
-		const workId = active.id as string
-
-		for (const place of places) {
-			const work = place.works.find(w => w.id === workId)
-			if (work) {
-				setActiveWork({ place, work })
-				break
-			}
-		}
+	const handleDragStart = ({ active }: DragStartEvent) => {
+		const place = places.find(item => item.id === active.data.current?.placeId)
+		const work = place?.works.find(item => item.id === active.id)
+		if (place && work) setActiveWork({ place, work })
 	}
 
-	const handleDragEnd = (event: DragEndEvent, placeId: string) => {
-		const { active, over } = event
-		setActiveWork(null) // убираем оверлей
+	const handleDragEnd = ({ active, over, collisions }: DragEndEvent) => {
+		setActiveWork(null)
+		const sourceId = active.data.current?.placeId
+		const target = places.find(place => place.id === over?.data.current?.placeId)
+		if (!isReorder || !sourceId || !over || !target || active.id === over.id) return
 
-		if (!over || active.id === over.id) return
-
-		const place = places.find(p => p.id === placeId)
-		if (!place) return
-
-		const oldIndex = place.works.findIndex(w => w.id === active.id)
-		const newIndex = place.works.findIndex(w => w.id === over.id)
-
-		if (oldIndex !== -1 && newIndex !== -1) {
-			reorderWork(placeId, oldIndex, newIndex)
-		}
+		const targetIndex = target.works.findIndex(work => work.id === over.id)
+		const insertionIndex = targetIndex === -1
+			? target.works.length
+			: targetIndex + Number(Boolean(collisions?.[0]?.data?.after))
+		moveWork(String(active.id), sourceId, target.id, insertionIndex)
 	}
 
 	if (places.length === 0) {
@@ -110,140 +134,90 @@ export function PlaceList({
 
 	return (
 		<>
-			{places.map((place, index) => {
-				const isCollapsed = collapsedIds.includes(place.id)
-				let placeTotal = 0
-				place.works.forEach(w => (placeTotal += w.quantity * w.price))
-				return (
-					<div
-						key={place.id}
-						className='w-full max-w-md space-y-3'
-					>
-						{/* Заголовок помещения */}
-						<div
-							className={`sticky-header border-e-lime-950 flex items-center justify-between px-1 ${
-								isDark
-									? 'bg-neutral-950 text-white'
-									: 'bg-slate-100 text-slate-900'
-							}`}
-						>
-							<div className='flex min-w-0 gap-2 items-center'>
-								<h2
-									className={`flex-2 truncate font-semibold text-sm uppercase tracking-wide ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}
-								>
-									{place.name}
-								</h2>
-								<div className='flex flex-1 items-center'>
-									<button
-										onClick={() => showModalPlace(place, 'EDIT')}
-										className={`select-none p-1.5 rounded-lg cursor-pointer transition-colors ${isDark ? 'hover:bg-neutral-800 text-neutral-500' : 'hover:bg-slate-200 text-slate-400'}`}
-										title='Редактировать'
-									>
-										<Pencil className='w-4 h-4' />
-									</button>
-									<h2
-										className={`text-sm text-nowrap tracking-wide ${isDark ? 'text-neutral-500' : 'text-slate-500'}`}
-									>
-										- {placeTotal.toLocaleString('ru-RU')}₽
+			<DndContext
+				sensors={sensors}
+				autoScroll={{ threshold: { x: 0, y: 0.03 } }}
+				collisionDetection={detectDrop}
+				onDragStart={handleDragStart}
+				onDragEnd={handleDragEnd}
+				onDragCancel={() => setActiveWork(null)}
+			>
+				{places.map((place, index) => {
+					const isCollapsed = collapsedIds.includes(place.id)
+					const placeTotal = place.works.reduce((total, work) => total + work.quantity * work.price, 0)
+					return (
+						<PlaceDropTarget key={place.id} id={place.id} enabled={isReorder}>
+							<div
+								className={`sticky top-0 z-20 flex items-center justify-between gap-2 py-2 has-[[aria-expanded=true]]:z-30 ${
+									isDark
+										? 'bg-neutral-950 text-white'
+										: 'bg-slate-100 text-slate-900'
+								}`}
+							>
+								<div className='min-w-0'>
+									<h2 className='select-text wrap-break-word font-semibold'>
+										{place.name}
 									</h2>
+									{includePlaceTotals && (
+										<p className='text-sm text-slate-600 dark:text-neutral-400'>
+											{placeTotal.toLocaleString('ru-RU')} ₽
+										</p>
+									)}
+								</div>
+								<div className='flex shrink-0 items-center gap-2'>
+									<button
+										id={index === 0 ? 'addWorkButton' : undefined}
+										type='button'
+										aria-label='Добавить работу'
+										onClick={() => onAddWorkClick(place.id)}
+										className='flex min-h-11 items-center gap-1.5 rounded-xl bg-blue-100 px-3 font-semibold text-blue-800 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'
+									>
+										<Plus size={18} aria-hidden='true' />
+										Работа
+									</button>
+									<ActionsMenu label='Действия с помещением' actions={[
+										{ label: 'Переименовать', onClick: () => showModalPlace(place, 'EDIT') },
+										{ label: isCollapsed ? 'Развернуть работы' : 'Свернуть работы', onClick: () => toggleCollapse(place.id) },
+										{ label: 'Изменить порядок работ', onClick: () => setIsReorder(true), disabled: place.works.length === 0 },
+										{ label: 'Удалить помещение', onClick: () => showModalPlace(place, 'DELETE') }
+									]} />
 								</div>
 							</div>
-							<div className='select-none flex items-center gap-1'>
-								<button
-									onClick={() => toggleCollapse(place.id)}
-									className={`p-1.5 rounded-lg cursor-pointer transition-colors ${isDark ? 'hover:bg-neutral-800 text-neutral-500' : 'hover:bg-slate-200 text-slate-400'}`}
-									title={isCollapsed ? 'Развернуть' : 'Свернуть'}
-								>
-									{isCollapsed ? (
-										<EyeClosed className='w-4 h-4' />
-									) : (
-										<Eye className='w-4 h-4' />
-									)}
-								</button>
 
-								<button
-									onClick={() => showModalPlace(place, 'DELETE')}
-									className={`p-1.5 rounded-lg cursor-pointer transition-colors ${isDark ? 'hover:bg-neutral-800 text-neutral-500' : 'hover:bg-slate-200 text-slate-400'}`}
-								>
-									<Trash2 className='w-4 h-4' />
-								</button>
-							</div>
-						</div>
-
-						{/* Список работ + DnD */}
-						{!isCollapsed && (
-							<div className='flex flex-col gap-5'>
-								{place.works.length === 0 ? (
-									<p
-										className={`text-sm text-center py-4 ${isDark ? 'text-neutral-600' : 'text-slate-400'}`}
-									>
-										Нет работ
-									</p>
-								) : (
-									<DndContext
-										sensors={sensors}
-										collisionDetection={closestCenter}
-										onDragStart={handleDragStart}
-										onDragEnd={e => handleDragEnd(e, place.id)}
-									>
-										<SortableContext
-											items={place.works.map(w => w.id)}
-											strategy={verticalListSortingStrategy}
-											disabled={!isReorder || !canReorder}
+							{/* Список работ + DnD */}
+							{!isCollapsed && (
+								<div className='flex flex-col gap-5'>
+									{place.works.length === 0 ? (
+										<p
+											className={`text-sm text-center py-4 ${isDark ? 'text-neutral-600' : 'text-slate-400'}`}
 										>
-											{place.works.map(work => (
-												<WorkItem
-													id={
-														work.id === place.works[0].id
-															? 'firstWorkItem'
-															: work.id === place.works[1].id
-																? 'secondWorkItem'
-																: undefined
-													}
-													key={work.id}
-													place={place}
-													work={work}
-												/>
-											))}
-										</SortableContext>
-
-										<DragOverlay dropAnimation={null}>
-											{activeWork ? (
-												<div className='scale-105 shadow-2xl opacity-95'>
-													<WorkItem
-														place={activeWork.place}
-														work={activeWork.work}
-														isOverlay // ← специальный проп
-													/>
-												</div>
-											) : null}
-										</DragOverlay>
-									</DndContext>
-								)}
-							</div>
-						)}
-
-						{/* Кнопка добавления работы */}
-						<button
-							id={index === 0 ? 'addWorkButton' : undefined}
-							onClick={() => onAddWorkClick(place.id)}
-							className={`${isCollapsed ? 'hidden' : ''} select-none w-full py-3 rounded-xl border border-dashed text-sm cursor-pointer transition-colors ${
-								isDark
-									? 'border-neutral-700 text-neutral-400 hover:bg-neutral-900'
-									: 'border-slate-300 text-slate-500 hover:bg-slate-50'
-							}`}
-						>
-							+ Добавить работу
-						</button>
-					</div>
-				)
-			})}
+											Нет работ
+										</p>
+									) : place.works.map((work, workIndex) => (
+										<WorkItem
+											id={index === 0 ? ['firstWorkItem', 'secondWorkItem'][workIndex] : undefined}
+											key={work.id}
+											place={place}
+											work={work}
+										/>
+									))}
+								</div>
+							)}
+						</PlaceDropTarget>
+					)
+				})}
+				<DragOverlay dropAnimation={null} style={{ pointerEvents: 'none' }}>
+					{activeWork && (
+						<WorkItem place={activeWork.place} work={activeWork.work} isOverlay />
+					)}
+				</DragOverlay>
+			</DndContext>
 
 			{/* Модалки */}
 			<Modal
 				isOpen={isDeleteModal}
 				onClose={() => setIsDeleteModal(false)}
-				description={`Название помещения: ${editingPlace?.name}`}
+				description={<><span className='select-none'>Название помещения: </span><span className='select-text'>{editingPlace?.name}</span></>}
 				title='Уверены, что хотите удалить помещение?'
 				buttons={{
 					grey: { title: 'Нет', onClick: () => setIsDeleteModal(false) },

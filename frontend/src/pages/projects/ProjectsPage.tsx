@@ -1,4 +1,4 @@
-import { ChevronRight, CircleHelp, Folder, LogOut, Plus } from 'lucide-react'
+import { ChevronRight, CircleHelp, Folder, List, LogOut, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signOut } from '../../api/authApi'
@@ -83,6 +83,14 @@ export default function ProjectsPage() {
 				</div>
 			)}
 
+			<Link
+				to='/rates'
+				className='flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gray-200 px-4 font-semibold text-slate-800 hover:bg-gray-300 dark:bg-neutral-800 dark:text-white dark:hover:bg-neutral-700'
+			>
+				<List size={20} aria-hidden='true' />
+				Расценки
+			</Link>
+
 			{creating ? (
 				<form
 					className='space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900'
@@ -126,7 +134,7 @@ export default function ProjectsPage() {
 				<button
 					type='button'
 					onClick={() => setCreating(true)}
-					className='flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700'
+					className='flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700'
 				>
 					<Plus size={20} aria-hidden='true' />
 					Новый проект
@@ -139,11 +147,21 @@ export default function ProjectsPage() {
 						<li key={id}>
 							<Link
 								to={`/projects/${id}`}
+								draggable={false}
+								onClick={event => {
+									const pointerClick = 'pointerType' in event.nativeEvent ? Boolean(event.nativeEvent.pointerType) : event.detail > 0
+									const selection = window.getSelection()
+									if (pointerClick && selection && !selection.isCollapsed && selection.containsNode(event.currentTarget, true)) {
+										event.preventDefault()
+									}
+								}}
 								className='flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
 							>
 								<Folder size={22} aria-hidden='true' className='shrink-0 text-blue-600 dark:text-blue-400' />
 								<div className='min-w-0 flex-1'>
-									<p className='wrap-break-word font-semibold'>{data.objectName.trim() || 'Без названия'}</p>
+									<p className='wrap-break-word font-semibold'>
+										{data.objectName.trim() ? <span className='select-text'>{data.objectName.trim()}</span> : 'Без названия'}
+									</p>
 									<time dateTime={new Date(updatedAt).toISOString()} className='text-sm text-slate-600 dark:text-neutral-400'>
 										{dateFormat.format(updatedAt)}
 									</time>

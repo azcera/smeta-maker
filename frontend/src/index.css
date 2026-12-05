@@ -1,5 +1,30 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
+@layer base {
+	:where(body) {
+		-webkit-user-select: none;
+		user-select: none;
+	}
+
+	@supports selector(:has(.select-text)) {
+		/* Selection must be allowed on the path to selectable content. */
+		:where(body, body *):not(:where(.select-text, .select-text *, :has(.select-text))) {
+			-webkit-user-select: none;
+			user-select: none;
+		}
+
+		:where(body:has(.select-text)) {
+			-webkit-user-select: auto;
+			user-select: auto;
+		}
+	}
+
+	:where(input:not([type='file']), textarea, [contenteditable]:not([contenteditable='false']), .select-text) {
+		-webkit-user-select: text;
+		user-select: text;
+	}
+}
+
 @layer utilities {
 	.no-scrollbar::-webkit-scrollbar {
 		display: none;

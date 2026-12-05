@@ -9,18 +9,18 @@ interface Props {
 export function CategoryComponent({ item, onSelectCategory }: Props) {
 	const { isDark } = useSmetaStore()
 	return (
-		<div
-			id='categoriesToSelect'
-			key={item}
+		<button
+			type='button'
+			data-category
 			onClick={onSelectCategory}
-			className={`w-full flex justify-between text-left px-4 py-3 rounded-xl border cursor-pointer transition-colors ${
+			className={`flex min-h-12 w-full shrink-0 items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left transition-colors ${
 				isDark
 					? 'bg-neutral-900 border-neutral-800 hover:bg-neutral-800'
 					: 'bg-white border-slate-200 hover:bg-slate-50'
 			}`}
 		>
-			<p className='text-sm font-medium'>{item}</p>
-			<ChevronRight />
-		</div>
+			<span className='text-sm font-medium'>{item || 'Без категории'}</span>
+			<ChevronRight className='shrink-0' aria-hidden='true' />
+		</button>
 	)
 }

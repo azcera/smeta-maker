@@ -61,6 +61,7 @@ interface ProjectData {
 	trashCost: number
 	isTransportCost: boolean
 	isTrashCost: boolean
+	includePlaceTotals: boolean
 	importedTable: string | null
 }
 
@@ -77,6 +78,7 @@ const emptyProject: ProjectData = {
 	trashCost: 10000,
 	isTransportCost: false,
 	isTrashCost: false,
+	includePlaceTotals: true,
 	importedTable: null
 }
 
@@ -102,6 +104,9 @@ interface SmetaStore extends ProjectData {
 
 	setIsTrashCost: (value: boolean) => void
 
+	defaultIncludePlaceTotals: boolean
+	setIncludePlaceTotals: (value: boolean) => void
+
 	viewType: ViewTypes
 	setViewType: (value: ViewTypes) => void
 
@@ -125,7 +130,7 @@ interface SmetaStore extends ProjectData {
 	isReorder: boolean
 	setIsReorder: (value: boolean) => void
 
-	reorderWork: (placeId: string, oldIndex: number, newIndex: number) => void
+	moveWork: (workId: string, sourceId: string, targetId: string, targetIndex: number) => void
 
 	clearAll: () => void
 
@@ -157,11 +162,18 @@ export const useSmetaStore = create<SmetaStore>()(
 			...emptyProject,
 			projects: {},
 			activeProjectId: null,
+			defaultIncludePlaceTotals: emptyProject.includePlaceTotals,
 			createProject: name => {
 				const id = nanoid()
-				const data = { ...emptyProject, objectName: name }
 				set(state => ({
-					projects: { ...state.projects, [id]: { id, updatedAt: Date.now(), data } }
+					projects: {
+						...state.projects,
+						[id]: {
+							id,
+							updatedAt: Date.now(),
+							data: { ...emptyProject, objectName: name, includePlaceTotals: state.defaultIncludePlaceTotals }
+						}
+					}
 				}))
 				return id
 			},
@@ -171,7 +183,13 @@ export const useSmetaStore = create<SmetaStore>()(
 				const data = id === trainingProjectId && state.showTour
 					? { ...emptyProject, objectName: 'Учебный объект' }
 					: state.projects[id]?.data
-				if (data) set({ ...data, activeProjectId: id, collapsedIds: [], isReorder: false })
+				if (data) set({
+					...data,
+					includePlaceTotals: data.includePlaceTotals ?? emptyProject.includePlaceTotals,
+					activeProjectId: id,
+					collapsedIds: [],
+					isReorder: false
+				})
 			},
 			updateProject: update => set(state => {
 				const changes = typeof update === 'function' ? update(state) : update
@@ -184,6 +202,7 @@ export const useSmetaStore = create<SmetaStore>()(
 
 				return {
 					...changes,
+					...(changes.includePlaceTotals !== undefined && { defaultIncludePlaceTotals: changes.includePlaceTotals }),
 					projects: {
 						...state.projects,
 						[project.id]: { ...project, data: { ...project.data, ...changes }, updatedAt: Date.now() }
@@ -211,6 +230,8 @@ export const useSmetaStore = create<SmetaStore>()(
 				get().updateProject({
 					isTrashCost: value
 				}),
+
+			setIncludePlaceTotals: value => get().updateProject({ includePlaceTotals: value }),
 
 			viewType: 'TOTAL',
 			setViewType(value) {
@@ -312,16 +333,24 @@ export const useSmetaStore = create<SmetaStore>()(
 					importedTable: null
 				})),
 
-			reorderWork: (placeId, oldIndex, newIndex) =>
+			moveWork: (workId, sourceId, targetId, targetIndex) =>
 				get().updateProject(state => {
+					const source = state.places.find(place => place.id === sourceId)
+					const target = state.places.find(place => place.id === targetId)
+					const work = source?.works.find(item => item.id === workId)
+					if (!source || !target || !work) return {}
+
+					const sourceWorks = source.works.filter(item => item.id !== workId)
+					const targetWorks = source === target ? sourceWorks : [...target.works]
+					const oldIndex = source.works.indexOf(work)
+					const insertionIndex = source === target && oldIndex < targetIndex ? targetIndex - 1 : targetIndex
+					if (source === target && oldIndex === insertionIndex) return {}
+
+					targetWorks.splice(insertionIndex, 0, work)
 					const places = state.places.map(place => {
-						if (place.id !== placeId) return place
-
-						const works = [...place.works]
-						const [moved] = works.splice(oldIndex, 1)
-						works.splice(newIndex, 0, moved)
-
-						return { ...place, works }
+						if (place === target) return { ...place, works: targetWorks }
+						if (place === source) return { ...place, works: sourceWorks }
+						return place
 					})
 
 					return { places, importedTable: null }
@@ -449,7 +478,8 @@ export const useSmetaStore = create<SmetaStore>()(
 						updatedAt: Date.now(),
 						data: {
 							objectName: objectName.trim() || 'Моя смета',
-							places, transportCost, trashCost, isTransportCost, isTrashCost, importedTable
+							places, transportCost, trashCost, isTransportCost, isTrashCost, importedTable,
+							includePlaceTotals: emptyProject.includePlaceTotals
 						}
 					}
 				}
@@ -464,6 +494,7 @@ export const useSmetaStore = create<SmetaStore>()(
 			},
 			partialize: state => ({
 				projects: state.projects,
+				defaultIncludePlaceTotals: state.defaultIncludePlaceTotals,
 				viewType: state.viewType,
 				dbWorks: state.dbWorks,
 				isSearchMethod: state.isSearchMethod,

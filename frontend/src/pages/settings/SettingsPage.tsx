@@ -1,4 +1,4 @@
-import { ChevronRight, Eye, Moon, Search, Sparkles, Sun, Trash, Truck } from 'lucide-react'
+import { ChevronRight, Eye, Moon, Search, Sigma, Sparkles, Sun, Trash, Truck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import ClearEstimateModal from '../../components/ClearEstimateModal'
@@ -35,6 +35,8 @@ export default function SettingsPage() {
 		setIsTrashCost,
 		trashCost,
 		setTrashCost,
+		includePlaceTotals,
+		setIncludePlaceTotals,
 		error,
 		loading,
 		fileInputRef,
@@ -158,6 +160,17 @@ export default function SettingsPage() {
 					options={viewTypeOptions}
 					setValue={v => setViewType(v as ViewTypes)}
 					value={viewType}
+				/>
+
+				<Switcher
+					icons={{ dark: Sigma }}
+					description={{
+						enabled: 'Итоги помещений показываются',
+						disabled: 'Итоги помещений скрыты'
+					}}
+					switchable={includePlaceTotals}
+					setSwitchable={setIncludePlaceTotals}
+					title='Добавление итогов для помещений'
 				/>
 
 				<Switcher

@@ -150,7 +150,9 @@ export default function AiEstimatePage() {
 					{messages.map(({ role, content, openEstimate, catalog }, index) => (
 						<div ref={index === messages.length - 1 ? lastMessage : undefined} key={index} className={`max-w-[95%] scroll-mt-[calc(56px+1rem+env(safe-area-inset-top,0px))] rounded-2xl px-4 py-3 text-sm ${role === 'user' ? 'self-end bg-blue-600 text-white dark:bg-neutral-800' : `${panel} self-start`}`}>
 							<span className='sr-only'>{role === 'user' ? 'Вы' : 'Сметовик'}</span>
-							<p className='whitespace-pre-wrap wrap-anywhere'>{content}</p>
+							<p className='whitespace-pre-wrap wrap-anywhere'>
+								{role === 'user' ? <span className='select-text'>{content}</span> : content}
+							</p>
 							{catalog && <CatalogMatches rows={catalog} />}
 							{openEstimate && <Link to={projectPath} className='mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-blue-700 hover:underline dark:text-blue-400'>Открыть смету <ArrowRight size={16} /></Link>}
 						</div>

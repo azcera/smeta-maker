@@ -9,6 +9,7 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 	const {
 		objectName,
 		places,
+		includePlaceTotals,
 		isTransportCost,
 		transportCost,
 		isTrashCost,
@@ -50,6 +51,7 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 			const blob = await generateSmeta({
 				object: objectName,
 				places: Object.fromEntries(worksByPlace),
+				includePlaceTotals,
 				transportCost:
 					isTransportCost && transportCost !== 0 ? transportCost : undefined,
 				trashCost: isTrashCost && trashCost !== 0 ? trashCost : undefined

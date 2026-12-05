@@ -1,4 +1,4 @@
-import { Save } from 'lucide-react'
+import { RefreshCw, Save } from 'lucide-react'
 import { useState, type RefObject, type SubmitEvent } from 'react'
 import { Header } from '../../../components/layout/Header'
 import { SelectComponent } from '../../../components/SelectComponent'
@@ -20,6 +20,7 @@ interface WorkFormStepProps {
 	quantityRef: RefObject<HTMLInputElement | null>
 	onBack: () => void
 	onSubmit: (e: SubmitEvent) => void
+	onReplace?: () => void
 }
 
 export function WorkFormStep({
@@ -36,9 +37,10 @@ export function WorkFormStep({
 	setPrice,
 	quantityRef,
 	onBack,
-	onSubmit
+	onSubmit,
+	onReplace
 }: WorkFormStepProps) {
-	const inputClass = `w-full px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
+	const inputClass = `w-full min-h-[54px] px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
 		isDark
 			? 'bg-neutral-900 border border-neutral-700 text-white placeholder:text-neutral-500'
 			: 'bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400'
@@ -59,15 +61,18 @@ export function WorkFormStep({
 		>
 			<Header
 				subtitle={currentPlaceName}
+				selectableSubtitle
 				title={isNew ? 'Новая работа' : 'Редактирование'}
 				onBackClick={onBack}
+				headerClasses='static! shrink-0'
+				backButtonClassName='grid size-11 place-items-center'
 			/>
 
 			<form
 				onSubmit={onSubmit}
-				className='app-scroll flex flex-col w-full flex-1 space-y-4 px-4 pb-10'
+				className='app-scroll flex min-h-0 w-full flex-1 flex-col gap-4 px-4 pt-2'
 				style={{
-					paddingTop: 'calc(56px + 1rem + env(safe-area-inset-top, 0px))'
+					paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))'
 				}}
 			>
 				<div>
@@ -86,8 +91,8 @@ export function WorkFormStep({
 					/>
 				</div>
 
-				<div className='grid grid-cols-2 gap-3 min-[390px]:grid-cols-3'>
-					<div>
+				<div className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
+					<div className='col-span-2 min-w-0 sm:col-span-1'>
 						<label
 							className={`select-none block text-sm mb-1.5 ${isDark ? 'text-neutral-400' : 'text-slate-600'}`}
 						>
@@ -96,8 +101,8 @@ export function WorkFormStep({
 
 						<SelectComponent
 							name='Единица измерения'
-							className={`relative flex justify-center items-center  select-none cursor-pointer min-w-0 max-w-full text-base rounded-lg `}
-							buttonClassName={`w-full flex items-center justify-between pr-10 appearance-none truncate text-left cursor-pointer px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
+							className='relative flex min-w-0 max-w-full cursor-pointer select-none items-center justify-center rounded-lg text-base'
+							buttonClassName={`w-full min-h-[54px] flex items-center justify-between pr-10 appearance-none truncate text-left cursor-pointer px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
 								isDark
 									? 'bg-neutral-900 border border-neutral-700 text-white placeholder:text-neutral-500'
 									: 'bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400'
@@ -114,7 +119,7 @@ export function WorkFormStep({
 						<label htmlFor='countInput'
 							className={`select-none block text-sm mb-1.5 ${isDark ? 'text-neutral-400' : 'text-slate-600'}`}
 						>
-							Кол-во
+							Количество
 						</label>
 						<input
 							id='countInput'
@@ -138,7 +143,7 @@ export function WorkFormStep({
 						<label htmlFor='work-price'
 							className={`select-none block text-sm mb-1.5 ${isDark ? 'text-neutral-400' : 'text-slate-600'}`}
 						>
-							Цена
+							{unit === 'комплекс' ? 'Цена' : `Цена за ${unit}`}
 						</label>
 						<input
 							type='number'
@@ -161,23 +166,35 @@ export function WorkFormStep({
 					<span className={isDark ? 'text-neutral-400' : 'text-slate-500'}>
 						Сумма
 					</span>
-					<span className='font-medium'>
+					<span className='select-text font-medium'>
 						{((unit === 'комплекс' ? 1 : quantity) * price).toLocaleString('ru-RU')} ₽
 					</span>
 				</div>
 
-				<button
-					id='addWorkButton'
-					type='submit'
-					className={`select-none w-full min-h-12 shrink-0 font-semibold rounded-2xl flex items-center justify-center gap-2 cursor-pointer ${
-						isDark
-							? 'bg-white text-black hover:bg-neutral-100'
-							: 'bg-blue-600 text-white hover:bg-blue-700'
-					}`}
-				>
-					<Save className='w-5 h-5' />
-					{isNew ? 'Добавить' : 'Сохранить'}
-				</button>
+				<div className='mt-auto flex shrink-0 flex-col gap-2'>
+					{onReplace && (
+						<button
+							type='button'
+							onClick={onReplace}
+							className='flex min-h-12 w-full select-none items-center justify-center gap-2 rounded-2xl bg-slate-200 font-semibold hover:bg-slate-300 dark:bg-neutral-800 dark:hover:bg-neutral-700'
+						>
+							<RefreshCw className='h-5 w-5' aria-hidden='true' />
+							Заменить работу
+						</button>
+					)}
+					<button
+						id='addWorkButton'
+						type='submit'
+						className={`select-none w-full min-h-14 font-semibold rounded-2xl flex items-center justify-center gap-2 cursor-pointer ${
+							isDark
+								? 'bg-white text-black hover:bg-neutral-100'
+								: 'bg-blue-600 text-white hover:bg-blue-700'
+						}`}
+					>
+						<Save className='h-5 w-5' aria-hidden='true' />
+						{isNew ? 'Добавить работу' : 'Сохранить'}
+					</button>
+				</div>
 			</form>
 		</div>
 	)

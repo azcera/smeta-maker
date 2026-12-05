@@ -10,6 +10,7 @@ import EditWorkPage from './pages/edit-work/EditWorkPage'
 import HomePage from './pages/home/HomePage'
 import ProjectRoute from './pages/projects/ProjectRoute'
 import ProjectsPage from './pages/projects/ProjectsPage'
+import RatesPage from './pages/rates/RatesPage'
 import SettingsPage from './pages/settings/SettingsPage'
 import { selectStorageAccount, syncBrowserTheme, useSmetaStore } from './store/smetaStore'
 import { useIsScreenTooSmall } from './utils/hooks/useIsScreenTooSmall'
@@ -40,6 +41,7 @@ function AuthenticatedApp() {
 			<Routes>
 				<Route element={<Layout />}>
 					<Route index element={<ProjectsPage />} />
+					<Route path='rates' element={<RatesPage />} />
 					<Route path='projects/:projectId' element={<ProjectRoute />}>
 						<Route index element={<HomePage />} />
 						<Route path='settings' element={<SettingsPage />} />

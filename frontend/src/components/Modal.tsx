@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useSmetaStore } from '../store/smetaStore'
 
 type ButtonType = {
@@ -10,7 +11,7 @@ interface Props {
 	isOpen: boolean
 	onClose: () => void
 	title: string
-	description: string
+	description: ReactNode
 	buttons: {
 		grey?: ButtonType
 		blue: ButtonType
@@ -55,13 +56,13 @@ export default function Modal({
 				</div>
 
 				<div>
-					<label
+					<p
 						className={`block text-sm mb-5 ${
 							isDark ? 'text-neutral-400' : 'text-slate-600'
 						}`}
 					>
 						{description}
-					</label>
+					</p>
 				</div>
 
 				<div className='flex gap-3 pt-1'>

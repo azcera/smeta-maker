@@ -12,11 +12,11 @@ import type { GenerateSmetaBody } from './smeta.make.schema'
 export const generateSmeta = async (body: GenerateSmetaBody) => {
 	const year = new Date().getFullYear()
 
-	const { object, places, transportCost, trashCost } = body
+	const { object, places, includePlaceTotals = true, transportCost, trashCost } = body
 
 	const placeEntries = Object.entries(places)
 
-	const hasMultiplePlaces = placeEntries.length > 1
+	const showPlaceSubtotals = includePlaceTotals && placeEntries.length > 1
 
 	const totalParts: string[] = []
 	const totals: number[] = []
@@ -98,18 +98,11 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 		totals.push(total)
 		const workEndRow = currentRow - 1
 
-		if (workEndRow >= workStartRow) {
-			const workRange = `F${workStartRow}:F${workEndRow}`
-
-			// Для одного помещения используем непосредственно работы.
-			// Для нескольких помещений ниже добавим промежуточные итоги.
-			if (!hasMultiplePlaces) {
-				totalParts.push(workRange)
-			}
+		if (!showPlaceSubtotals && workEndRow >= workStartRow) {
+			totalParts.push(`F${workStartRow}:F${workEndRow}`)
 		}
 
-		// Промежуточный итог помещения нужен только при нескольких помещениях
-		if (hasMultiplePlaces) {
+		if (showPlaceSubtotals) {
 			const subtotalRow = sheet.getRow(currentRow)
 
 			// Применяем фон ко всем ячейкам строки A:F
