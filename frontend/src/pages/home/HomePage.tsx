@@ -100,7 +100,7 @@ export default function HomePage() {
 			<div
 				ref={scrollContainerRef}
 				onScroll={handleScroll}
-				className='app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 pb-4'
+				className='app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 pb-[calc(6rem+max(env(safe-area-inset-bottom,0px),8px))]'
 			>
 				<PlaceList
 					places={places}

@@ -37,36 +37,38 @@ export function BottomActionBar({
 	const saveLabel = isReorder ? 'Сохранить изменения' : saving ? 'Создание…' : 'Скачать Excel'
 	const viewLabel = isSolidView ? 'Расширить' : 'Сжать'
 	const ViewIcon = isSolidView ? Minimize2 : Maximize2
-	const iconButtonClass = 'grid size-11 shrink-0 place-items-center rounded-xl bg-gray-300 text-slate-700 hover:bg-gray-200 disabled:opacity-40 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'
+	const iconButtonClass = 'pointer-events-auto grid size-11 shrink-0 place-items-center rounded-xl bg-gray-300 text-slate-700 hover:bg-gray-200 disabled:opacity-40 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'
 
 	return (
-		<footer className='relative z-30 shrink-0'>
+		<footer className='pointer-events-none absolute inset-x-0 bottom-0 z-30'>
 			<div
-				className='flex items-center gap-1.5 px-3 min-[360px]:gap-2 min-[360px]:px-4'
+				className='flex items-center justify-end px-3 min-[360px]:px-4'
 				style={{
 					paddingBottom: 'max(env(safe-area-inset-bottom), 8px)'
 				}}
 			>
-				{showTotal && (
-					<button
-						type='button'
-						title={formattedTotal}
-						onClick={() => setViewType(viewType === 'QUANTITY' ? 'TOTAL' : 'QUANTITY')}
-						className='flex min-h-11 min-w-0 flex-col items-start justify-center rounded-xl text-left text-slate-700 dark:text-neutral-200'
-					>
-						<span className='text-xs'>Итого</span>
-						<span className='max-w-full truncate text-sm leading-tight font-semibold text-slate-900 dark:text-white'>{formattedTotal}</span>
-					</button>
-				)}
+				<button
+					type='button'
+					title={formattedTotal}
+					aria-hidden={!showTotal}
+					tabIndex={showTotal ? 0 : -1}
+					onClick={() => setViewType(viewType === 'QUANTITY' ? 'TOTAL' : 'QUANTITY')}
+					className={`absolute bottom-full left-1/2 mb-1 flex min-h-9 max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-xl px-2 text-sm whitespace-nowrap text-slate-700 dark:text-neutral-200 motion-safe:transition-[opacity,translate] motion-safe:duration-180 motion-safe:ease-out ${
+						showTotal ? 'pointer-events-auto translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
+					}`}
+				>
+					<span>Итого</span>
+					<span className='truncate font-semibold text-slate-900 dark:text-white'>{formattedTotal}</span>
+				</button>
 
-				<div className='ml-auto flex shrink-0 items-center gap-1.5 min-[360px]:gap-2'>
+				<div className='flex items-center gap-1.5 min-[360px]:gap-2'>
 					<button
 						type='button'
 						aria-label={saveLabel}
 						id={isReorder ? 'saveReorder' : ''}
 						onClick={isReorder ? () => setIsReorder(false) : onSaveClick}
 						disabled={!isReorder && (saving || allWorksCount === 0)}
-						className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors ${
+						className={`pointer-events-auto flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors ${
 							isDark
 								? 'bg-white text-black hover:bg-neutral-100'
 								: 'bg-blue-600 text-white hover:bg-blue-700'
@@ -101,7 +103,11 @@ export function BottomActionBar({
 					)}
 				</div>
 			</div>
-			<ClearEstimateModal isOpen={isClearModalOpen} onClose={() => setIsClearModalOpen(false)} />
+			{isClearModalOpen && (
+				<div className='pointer-events-auto'>
+					<ClearEstimateModal isOpen onClose={() => setIsClearModalOpen(false)} />
+				</div>
+			)}
 		</footer>
 	)
 }
