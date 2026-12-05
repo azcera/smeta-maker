@@ -53,7 +53,7 @@ export function BottomActionBar({
 					aria-hidden={!showTotal}
 					tabIndex={showTotal ? 0 : -1}
 					onClick={() => setViewType(viewType === 'QUANTITY' ? 'TOTAL' : 'QUANTITY')}
-					className={`absolute bottom-full left-1/2 mb-1 flex min-h-9 max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-xl px-2 text-sm whitespace-nowrap text-slate-700 dark:text-neutral-200 motion-safe:transition-[opacity,translate] motion-safe:duration-180 motion-safe:ease-out ${
+					className={`absolute bottom-full left-1/2 mb-1 flex min-h-9 max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-full bg-slate-200 px-3 text-sm whitespace-nowrap text-slate-700 dark:bg-neutral-800 dark:text-neutral-200 motion-safe:transition-[opacity,translate] motion-safe:duration-180 motion-safe:ease-out ${
 						showTotal ? 'pointer-events-auto translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
 					}`}
 				>
@@ -61,45 +61,45 @@ export function BottomActionBar({
 					<span className='truncate font-semibold text-slate-900 dark:text-white'>{formattedTotal}</span>
 				</button>
 
-				<div className='flex items-center gap-1.5 min-[360px]:gap-2'>
+				<div className='flex w-full items-center gap-1.5 min-[360px]:gap-2'>
+					{!isReorder && (
+						<button
+							type='button'
+							aria-label='Очистить смету'
+							title='Очистить смету'
+							className={iconButtonClass}
+							disabled={!canClear}
+							onClick={() => setIsClearModalOpen(true)}
+						>
+							<Trash size={20} aria-hidden='true' />
+						</button>
+					)}
 					<button
 						type='button'
 						aria-label={saveLabel}
 						id={isReorder ? 'saveReorder' : ''}
 						onClick={isReorder ? () => setIsReorder(false) : onSaveClick}
 						disabled={!isReorder && (saving || allWorksCount === 0)}
-						className={`pointer-events-auto flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors ${
+						className={`pointer-events-auto flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors ${
 							isDark
 								? 'bg-white text-black hover:bg-neutral-100'
 								: 'bg-blue-600 text-white hover:bg-blue-700'
 						} disabled:opacity-40 disabled:cursor-not-allowed`}
 					>
 						{isReorder ? <Check size={20} aria-hidden='true' /> : <Download size={20} aria-hidden='true' />}
-						{isReorder || saving ? saveLabel : <span><span className='hidden min-[360px]:inline'>Скачать </span>Excel</span>}
+						{saveLabel}
 					</button>
 
 					{!isReorder && (
-						<>
-							<button
-								type='button'
-								aria-label={viewLabel}
-								title={viewLabel}
-								className={iconButtonClass}
-								onClick={() => setIsSolidView(!isSolidView)}
-							>
-								<ViewIcon size={20} aria-hidden='true' />
-							</button>
-							<button
-								type='button'
-								aria-label='Очистить смету'
-								title='Очистить смету'
-								className={iconButtonClass}
-								disabled={!canClear}
-								onClick={() => setIsClearModalOpen(true)}
-							>
-								<Trash size={20} aria-hidden='true' />
-							</button>
-						</>
+						<button
+							type='button'
+							aria-label={viewLabel}
+							title={viewLabel}
+							className={iconButtonClass}
+							onClick={() => setIsSolidView(!isSolidView)}
+						>
+							<ViewIcon size={20} aria-hidden='true' />
+						</button>
 					)}
 				</div>
 			</div>

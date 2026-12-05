@@ -2,16 +2,17 @@ import {
 	DndContext,
 	DragOverlay,
 	PointerSensor,
-	pointerWithin,
 	useDroppable,
 	useSensor,
 	useSensors,
 	type CollisionDetection,
 	type DragEndEvent,
-	type DragStartEvent
+	type DragMoveEvent,
+	type DragStartEvent,
+	type Modifier
 } from '@dnd-kit/core'
 import { Plus } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import Modal from '../../../components/Modal'
 import PlaceModal from '../../../components/PlaceModal'
 import { useSmetaStore } from '../../../store/smetaStore'
@@ -26,37 +27,38 @@ interface PlaceListProps {
 	onAddWorkClick: (placeId: string) => void
 }
 
-const detectDrop: CollisionDetection = args => {
-	const pointer = args.pointerCoordinates
-	if (!pointer) return []
-
-	const hits = pointerWithin(args)
-	const work = hits.find(hit => hit.data?.droppableContainer.data.current?.workId)
-	const place = hits[0]
-	const placeId = place?.data?.droppableContainer.data.current?.placeId
-	if (!placeId) return []
-
-	// A gap between cards belongs to the nearest card in that room.
-	const target = work ?? args.droppableContainers
-		.flatMap(container => {
-			const data = container.data.current
-			const rect = args.droppableRects.get(container.id)
-			if (!rect || !data?.workId || data.placeId !== placeId) return []
-			const distance = Math.abs(pointer.y - (rect.top + rect.height / 2))
-			return [{ id: container.id, data: { droppableContainer: container, value: distance } }]
-		})
-		.sort((a, b) => a.data.value - b.data.value)[0]
-
-	if (!target) return [place]
-	const bounds = args.droppableRects.get(target.id)
-	const after = bounds && pointer.y > bounds.top + bounds.height / 2
-	return [{ ...target, data: { ...target.data, after } }]
+interface WorkDrop {
+	placeId: string
+	index: number
 }
 
-function PlaceDropTarget({ id, enabled, children }: { id: string; enabled: boolean; children: ReactNode }) {
-	const { isOver, setNodeRef } = useDroppable({ id: `place:${id}`, data: { placeId: id }, disabled: !enabled })
+const detectDrop: CollisionDetection = ({ pointerCoordinates }) => {
+	if (!pointerCoordinates) return []
+
+	// Hit-test the visible layout, since the preview moves rows during the drag.
+	const { x, y } = pointerCoordinates
+	const hit = document.elementFromPoint(x, y)
+	const place = hit?.closest<HTMLElement>('[data-work-drop-place]')
+	if (!place) return []
+
+	const placeId = place.dataset.workDropPlace
+	const slot = hit?.closest<HTMLElement>('[data-work-drop-index]')
+	const row = hit?.closest<HTMLElement>('[data-work-index]')
+	let index = Number(slot?.dataset.workDropIndex ?? place.dataset.workCount)
+	if (!slot && row) {
+		const bounds = row.getBoundingClientRect()
+		const after = y >= bounds.top + bounds.height / 2
+		index = Number(row.dataset.workIndex) + Number(after)
+	}
+	return [{ id: `place:${placeId}`, data: { placeId, index } }]
+}
+
+const keepOverlayAligned: Modifier = ({ transform }) => ({ ...transform, x: 0 })
+
+function PlaceDropTarget({ place, enabled, children }: { place: Place; enabled: boolean; children: ReactNode }) {
+	const { setNodeRef } = useDroppable({ id: `place:${place.id}`, disabled: !enabled })
 	return (
-		<div ref={setNodeRef} className={`w-full max-w-md space-y-3 rounded-2xl ${isOver ? 'ring-2 ring-sky-400' : ''}`}>
+		<div ref={setNodeRef} data-work-drop-place={place.id} data-work-count={place.works.length} className='w-full max-w-md space-y-3 rounded-2xl'>
 			{children}
 		</div>
 	)
@@ -80,10 +82,13 @@ export function PlaceList({
 	const [isDeleteModal, setIsDeleteModal] = useState(false)
 	const [isPlaceEditModal, setIsPlaceEditModal] = useState(false)
 	const [editingPlace, setEditingPlace] = useState<Place | undefined>()
+	const [revealedWorkId, setRevealedWorkId] = useState<string | null>(null)
+	const [dropTarget, setDropTarget] = useState<WorkDrop | null>(null)
 
 	const [activeWork, setActiveWork] = useState<{
 		place: Place
 		work: Work
+		height: number
 	} | null>(null)
 
 	const sensors = useSensors(
@@ -92,23 +97,40 @@ export function PlaceList({
 		})
 	)
 
-	const handleDragStart = ({ active }: DragStartEvent) => {
+	const handleDragStart = ({ active, activatorEvent }: DragStartEvent) => {
 		const place = places.find(item => item.id === active.data.current?.placeId)
 		const work = place?.works.find(item => item.id === active.id)
-		if (place && work) setActiveWork({ place, work })
+		if (!place || !work) return
+
+		const row = activatorEvent.target instanceof Element
+			? activatorEvent.target.closest('[data-work-id]')
+			: null
+		setRevealedWorkId(null)
+		setActiveWork({ place, work, height: row?.getBoundingClientRect().height ?? 56 })
 	}
 
-	const handleDragEnd = ({ active, over, collisions }: DragEndEvent) => {
+	const resetDrag = () => {
 		setActiveWork(null)
-		const sourceId = active.data.current?.placeId
-		const target = places.find(place => place.id === over?.data.current?.placeId)
-		if (!isReorder || !sourceId || !over || !target || active.id === over.id) return
+		setDropTarget(null)
+	}
 
-		const targetIndex = target.works.findIndex(work => work.id === over.id)
-		const insertionIndex = targetIndex === -1
-			? target.works.length
-			: targetIndex + Number(Boolean(collisions?.[0]?.data?.after))
-		moveWork(String(active.id), sourceId, target.id, insertionIndex)
+	const handleDragMove = ({ collisions }: DragMoveEvent) => {
+		const next = collisions?.[0]?.data as WorkDrop | undefined
+		const sourceIndex = activeWork?.place.works.indexOf(activeWork.work)
+		const isSourcePosition = next && next.placeId === activeWork?.place.id &&
+			(next.index === sourceIndex || next.index - 1 === sourceIndex)
+		if (!next || isSourcePosition) {
+			setDropTarget(null)
+			return
+		}
+		setDropTarget(current => current?.placeId === next.placeId && current.index === next.index ? current : next)
+	}
+
+	const handleDragEnd = ({ collisions }: DragEndEvent) => {
+		if (isReorder && activeWork && dropTarget && collisions?.length) {
+			moveWork(activeWork.work.id, activeWork.place.id, dropTarget.placeId, dropTarget.index)
+		}
+		resetDrag()
 	}
 
 	if (places.length === 0) {
@@ -138,14 +160,24 @@ export function PlaceList({
 				autoScroll={{ threshold: { x: 0, y: 0.03 } }}
 				collisionDetection={detectDrop}
 				onDragStart={handleDragStart}
+				onDragMove={handleDragMove}
 				onDragEnd={handleDragEnd}
-				onDragCancel={() => setActiveWork(null)}
+				onDragCancel={resetDrag}
 			>
 				{places.map((place, index) => {
 					const isCollapsed = collapsedIds.includes(place.id)
 					const placeTotal = place.works.reduce((total, work) => total + work.quantity * work.price, 0)
+					const gapIndex = dropTarget?.placeId === place.id ? dropTarget.index : null
+					const gap = gapIndex !== null && activeWork && (
+						<div
+							aria-hidden='true'
+							data-work-drop-index={gapIndex}
+							className='shrink-0 rounded-xl border-2 border-dashed border-sky-500/70 bg-sky-500/10'
+							style={{ height: place.works.length ? activeWork.height : Math.max(60, activeWork.height) }}
+						/>
+					)
 					return (
-						<PlaceDropTarget key={place.id} id={place.id} enabled={isReorder}>
+						<PlaceDropTarget key={place.id} place={place} enabled={isReorder}>
 							<div
 								className={`sticky top-0 z-20 flex items-center justify-between gap-2 py-2 has-[[aria-expanded=true]]:z-30 ${
 									isDark
@@ -183,28 +215,36 @@ export function PlaceList({
 							</div>
 
 							{/* Список работ + DnD */}
-							{!isCollapsed && (
-								<div className='flex flex-col gap-5'>
-									{place.works.length === 0 ? (
+							{isCollapsed ? gap : (
+								<div className='flex flex-col'>
+									{place.works.length === 0 && !gap && (
 										<p
 											className={`text-sm text-center py-4 ${isDark ? 'text-neutral-600' : 'text-slate-400'}`}
 										>
 											Нет работ
 										</p>
-									) : place.works.map((work, workIndex) => (
-										<WorkItem
-											id={index === 0 ? ['firstWorkItem', 'secondWorkItem'][workIndex] : undefined}
-											key={work.id}
-											place={place}
-											work={work}
-										/>
+									)}
+									{place.works.map((work, workIndex) => (
+										<Fragment key={work.id}>
+											{gapIndex === workIndex && gap}
+											<div className={dropTarget && activeWork?.work.id === work.id ? 'invisible h-0 overflow-hidden' : undefined}>
+												<WorkItem
+													id={index === 0 ? ['firstWorkItem', 'secondWorkItem'][workIndex] : undefined}
+													place={place}
+													work={work}
+													swipeOpen={revealedWorkId === work.id}
+													onSwipeOpenChange={open => setRevealedWorkId(current => open ? work.id : current === work.id ? null : current)}
+												/>
+											</div>
+										</Fragment>
 									))}
+									{gapIndex === place.works.length && gap}
 								</div>
 							)}
 						</PlaceDropTarget>
 					)
 				})}
-				<DragOverlay dropAnimation={null} style={{ pointerEvents: 'none' }}>
+				<DragOverlay dropAnimation={null} modifiers={[keepOverlayAligned]} style={{ pointerEvents: 'none' }}>
 					{activeWork && (
 						<WorkItem place={activeWork.place} work={activeWork.work} isOverlay />
 					)}

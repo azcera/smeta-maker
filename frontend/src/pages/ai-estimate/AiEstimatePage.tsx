@@ -127,7 +127,8 @@ export default function AiEstimatePage() {
 	return (
 		<div className='relative mx-auto flex h-full w-full max-w-md flex-col overflow-hidden'>
 			<Header
-				onBackClick={() => navigate(`${projectPath}/settings`)}
+				onBackClick={() => navigate(projectPath)}
+				backLabel='К смете'
 				title='Сметовик'
 				subtitle='Нейросеть для плана и правок сметы'
 				action={

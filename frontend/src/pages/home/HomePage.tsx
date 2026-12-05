@@ -1,4 +1,4 @@
-import { House, Plus, Settings } from 'lucide-react'
+import { House, Plus, Settings, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
 	createSearchParams,
@@ -93,6 +93,15 @@ export default function HomePage() {
 				<h1 className='min-w-0 flex-1 truncate text-lg font-bold'>
 					{objectName.trim() ? <span className='select-text'>{objectName}</span> : 'Смета'}
 				</h1>
+				<Link
+					to={`${projectPath}/settings/ai`}
+					aria-label='Чат с нейросетью'
+					title='Чат с нейросетью'
+					onClick={() => setIsReorder(false)}
+					className='grid size-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-800 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'
+				>
+					<Sparkles size={20} aria-hidden='true' />
+				</Link>
 				<Link id='settingsButton' to={`${projectPath}/settings`} aria-label='Настройки' onClick={() => setIsReorder(false)} className={headerActionClass}>
 					<Settings size={20} aria-hidden='true' />
 				</Link>

@@ -1,6 +1,6 @@
-import { ChevronRight, Eye, Moon, Search, Sigma, Sparkles, Sun, Trash, Truck } from 'lucide-react'
+import { Eye, Moon, Search, Sigma, Sun, Trash, Truck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import ClearEstimateModal from '../../components/ClearEstimateModal'
 import { Header } from '../../components/layout/Header'
 import Modal from '../../components/Modal'
@@ -127,19 +127,6 @@ export default function SettingsPage() {
 					onFileChange={handleFileChange}
 					isDark={isDark}
 				/>
-				<Link
-					to={`${projectPath}/settings/ai`}
-					className={`flex select-none items-center gap-3 rounded-2xl p-5 transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 ${
-						isDark ? 'bg-neutral-900 hover:bg-neutral-800' : 'border border-slate-200 bg-white shadow-sm hover:bg-slate-50'
-					}`}
-				>
-					<Sparkles aria-hidden='true' className={`size-5 shrink-0 ${isDark ? 'text-blue-400' : 'text-amber-500'}`} />
-					<div className='min-w-0 flex-1'>
-						<p className='text-sm font-medium'>Сметовик</p>
-						<p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>Нейросеть для плана и правок сметы</p>
-					</div>
-					<ChevronRight aria-hidden='true' className={`size-4 shrink-0 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`} />
-				</Link>
 
 				{/* Переключатели */}
 				<Switcher
