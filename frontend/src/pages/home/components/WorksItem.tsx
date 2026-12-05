@@ -60,7 +60,7 @@ export default function WorkItem({
 	}
 
 	const workIndex = place.works.indexOf(work) + 1
-	const copyable = isReorder || showTour ? undefined : 'select-text'
+	const copyable = isReorder || showTour ? undefined : 'select-text pointer-coarse:select-none!'
 	const body = (
 		<>
 			<p
@@ -106,21 +106,15 @@ export default function WorkItem({
 				{isOverlay ? <div className='p-4'>{body}</div> : (
 					<Link
 						{...longPressEvents}
-						onMouseDown={event => {
-							if (!(event.target instanceof Element) || !event.target.closest('.select-text')) longPressEvents.onMouseDown(event)
-						}}
-						onTouchStart={event => {
-							if (!(event.target instanceof Element) || !event.target.closest('.select-text')) longPressEvents.onTouchStart(event)
-						}}
 						to={`${projectPath}/works/${place.id}/${work.id}`}
 						aria-label={work.name}
 						onClick={handleLinkClick}
 						onContextMenu={event => {
-							if (!(event.target instanceof Element) || !event.target.closest('.select-text')) event.preventDefault()
+							if (window.matchMedia('(pointer: coarse)').matches) event.preventDefault()
 						}}
 						tabIndex={isReorder ? -1 : undefined}
 						draggable={false}
-						className='block rounded-2xl p-4'
+						className='block rounded-2xl p-4 [-webkit-touch-callout:none]'
 					>
 						{body}
 					</Link>

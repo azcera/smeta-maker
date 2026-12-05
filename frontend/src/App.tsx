@@ -42,6 +42,7 @@ function AuthenticatedApp() {
 				<Route element={<Layout />}>
 					<Route index element={<ProjectsPage />} />
 					<Route path='catalog/rates' element={<RatesPage />} />
+					<Route path='catalog/rates/category' element={<RatesPage />} />
 					<Route path='projects/:projectId' element={<ProjectRoute />}>
 						<Route index element={<HomePage />} />
 						<Route path='settings' element={<SettingsPage />} />
