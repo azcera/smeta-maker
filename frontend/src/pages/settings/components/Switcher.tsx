@@ -37,10 +37,10 @@ export default function Switcher({
 				isDark ? 'bg-neutral-900' : 'bg-white border border-slate-200 shadow-sm'
 			}`}
 		>
-			<div className='flex items-center justify-between '>
-				<div className='flex flex-1 items-center gap-3'>
+			<div className='flex items-center justify-between gap-3'>
+				<div className='flex min-w-0 flex-1 items-center gap-3'>
 					<IconToRender
-						className={`w-5 h-5 ${isDark ? 'text-blue-400' : 'text-amber-500'}`}
+						className={`size-5 shrink-0 ${isDark ? 'text-blue-400' : 'text-amber-500'}`}
 					/>
 
 					<div>
@@ -59,7 +59,7 @@ export default function Switcher({
 					aria-label={title}
 					aria-checked={switchable}
 					onClick={() => setSwitchable(!switchable)}
-					className={` w-12 h-7 rounded-full transition-colors relative cursor-pointer ${
+					className={` w-12 h-7 shrink-0 rounded-full transition-colors relative cursor-pointer ${
 						switchable ? 'bg-blue-600' : 'bg-slate-300'
 					} `}
 				>

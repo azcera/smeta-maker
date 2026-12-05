@@ -48,8 +48,17 @@ export default function HomePage() {
 	}, [])
 
 	const scrollContainerRef = useRef<HTMLDivElement>(null)
+	const scrollTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+	const [isScrolling, setIsScrolling] = useState(false)
 
 	useSmartScrollToBottom(scrollContainerRef)
+	useEffect(() => () => clearTimeout(scrollTimer.current), [])
+
+	function handleScroll() {
+		setIsScrolling(true)
+		clearTimeout(scrollTimer.current)
+		scrollTimer.current = setTimeout(() => setIsScrolling(false), 200)
+	}
 
 	const allWorksCount = places.reduce((sum, p) => sum + p.works.length, 0)
 	const total =
@@ -90,6 +99,7 @@ export default function HomePage() {
 			</header>
 			<div
 				ref={scrollContainerRef}
+				onScroll={handleScroll}
 				className='app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 pb-4'
 			>
 				<PlaceList
@@ -112,6 +122,7 @@ export default function HomePage() {
 
 			<BottomActionBar
 				total={total}
+				showTotal={!isScrolling}
 				allWorksCount={allWorksCount}
 				saving={saving}
 				onSaveClick={handleSave}

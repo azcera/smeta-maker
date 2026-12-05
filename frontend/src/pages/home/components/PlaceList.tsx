@@ -56,7 +56,7 @@ const detectDrop: CollisionDetection = args => {
 function PlaceDropTarget({ id, enabled, children }: { id: string; enabled: boolean; children: ReactNode }) {
 	const { isOver, setNodeRef } = useDroppable({ id: `place:${id}`, data: { placeId: id }, disabled: !enabled })
 	return (
-		<div ref={setNodeRef} className={`w-full max-w-md space-y-3 rounded-2xl ${isOver ? 'ring-2 ring-blue-500 ring-inset' : ''}`}>
+		<div ref={setNodeRef} className={`w-full max-w-md space-y-3 rounded-2xl ${isOver ? 'ring-2 ring-sky-400' : ''}`}>
 			{children}
 		</div>
 	)
@@ -70,7 +70,6 @@ export function PlaceList({
 }: PlaceListProps) {
 	const {
 		isReorder,
-		setIsReorder,
 		moveWork,
 		includePlaceTotals,
 		collapsedIds,
@@ -178,7 +177,6 @@ export function PlaceList({
 									<ActionsMenu label='Действия с помещением' actions={[
 										{ label: 'Переименовать', onClick: () => showModalPlace(place, 'EDIT') },
 										{ label: isCollapsed ? 'Развернуть работы' : 'Свернуть работы', onClick: () => toggleCollapse(place.id) },
-										{ label: 'Изменить порядок работ', onClick: () => setIsReorder(true), disabled: place.works.length === 0 },
 										{ label: 'Удалить помещение', onClick: () => showModalPlace(place, 'DELETE') }
 									]} />
 								</div>

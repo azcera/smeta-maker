@@ -1,11 +1,11 @@
-import { Check, Download } from 'lucide-react'
+import { Check, Download, Maximize2, Minimize2, Trash } from 'lucide-react'
 import { useState } from 'react'
 import ClearEstimateModal from '../../../components/ClearEstimateModal'
 import { useSmetaStore } from '../../../store/smetaStore'
-import { ActionsMenu } from './ActionsMenu'
 
 interface BottomActionBarProps {
 	total: number
+	showTotal: boolean
 	allWorksCount: number
 	saving: boolean
 	onSaveClick: () => void
@@ -13,6 +13,7 @@ interface BottomActionBarProps {
 
 export function BottomActionBar({
 	total,
+	showTotal,
 	allWorksCount,
 	saving,
 	onSaveClick
@@ -32,62 +33,75 @@ export function BottomActionBar({
 		isSolidView
 	} = useSmetaStore()
 	const canClear = places.length > 0 || importedTable || isTransportCost || isTrashCost
+	const formattedTotal = `${total.toLocaleString('ru-RU')} ₽`
 	const saveLabel = isReorder ? 'Сохранить изменения' : saving ? 'Создание…' : 'Скачать Excel'
+	const viewLabel = isSolidView ? 'Расширить' : 'Сжать'
+	const ViewIcon = isSolidView ? Minimize2 : Maximize2
+	const iconButtonClass = 'grid size-11 shrink-0 place-items-center rounded-xl bg-gray-300 text-slate-700 hover:bg-gray-200 disabled:opacity-40 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'
 
 	return (
-		<footer className='relative z-20 shrink-0'>
+		<footer className='relative z-30 shrink-0'>
 			<div
-				className='flex flex-col gap-2 px-4 pt-1'
+				className='flex items-center gap-1.5 px-3 min-[360px]:gap-2 min-[360px]:px-4'
 				style={{
-					paddingBottom: 'max(env(safe-area-inset-bottom), 10px)'
+					paddingBottom: 'max(env(safe-area-inset-bottom), 8px)'
 				}}
 			>
-				<button
-					type='button'
-					onClick={() =>
-						setViewType(viewType === 'QUANTITY' ? 'TOTAL' : 'QUANTITY')
-					}
-					className='flex min-h-11 items-center justify-between gap-2 rounded-xl text-left text-slate-600 dark:text-neutral-300'
-				>
-					Итого:{' '}
-					<span
-						className={`font-medium ${
-							isDark ? 'text-white' : 'text-slate-900'
-						}`}
+				{showTotal && (
+					<button
+						type='button'
+						title={formattedTotal}
+						onClick={() => setViewType(viewType === 'QUANTITY' ? 'TOTAL' : 'QUANTITY')}
+						className='flex min-h-11 min-w-0 flex-col items-start justify-center rounded-xl text-left text-slate-700 dark:text-neutral-200'
 					>
-						{total.toLocaleString('ru-RU')} ₽
-					</span>
-				</button>
+						<span className='text-xs'>Итого</span>
+						<span className='max-w-full truncate text-sm leading-tight font-semibold text-slate-900 dark:text-white'>{formattedTotal}</span>
+					</button>
+				)}
 
-				<div className='flex items-center gap-2'>
+				<div className='ml-auto flex shrink-0 items-center gap-1.5 min-[360px]:gap-2'>
 					<button
 						type='button'
 						aria-label={saveLabel}
 						id={isReorder ? 'saveReorder' : ''}
 						onClick={isReorder ? () => setIsReorder(false) : onSaveClick}
 						disabled={!isReorder && (saving || allWorksCount === 0)}
-						className={`flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl px-3 text-base font-semibold transition-colors ${
+						className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors ${
 							isDark
 								? 'bg-white text-black hover:bg-neutral-100'
 								: 'bg-blue-600 text-white hover:bg-blue-700'
 						} disabled:opacity-40 disabled:cursor-not-allowed`}
 					>
 						{isReorder ? <Check size={20} aria-hidden='true' /> : <Download size={20} aria-hidden='true' />}
-						{saveLabel}
+						{isReorder || saving ? saveLabel : <span><span className='hidden min-[360px]:inline'>Скачать </span>Excel</span>}
 					</button>
 
 					{!isReorder && (
-						<ActionsMenu label='Действия со сметой' opensUp actions={[
-							{ label: isSolidView ? 'Обычный вид' : 'Компактный вид', onClick: () => setIsSolidView(!isSolidView) },
-							{ label: 'Очистить смету', onClick: () => setIsClearModalOpen(true), disabled: !canClear }
-						]} />
+						<>
+							<button
+								type='button'
+								aria-label={viewLabel}
+								title={viewLabel}
+								className={iconButtonClass}
+								onClick={() => setIsSolidView(!isSolidView)}
+							>
+								<ViewIcon size={20} aria-hidden='true' />
+							</button>
+							<button
+								type='button'
+								aria-label='Очистить смету'
+								title='Очистить смету'
+								className={iconButtonClass}
+								disabled={!canClear}
+								onClick={() => setIsClearModalOpen(true)}
+							>
+								<Trash size={20} aria-hidden='true' />
+							</button>
+						</>
 					)}
 				</div>
 			</div>
-			<ClearEstimateModal
-				isOpen={isClearModalOpen}
-				onClose={() => setIsClearModalOpen(false)}
-			/>
+			<ClearEstimateModal isOpen={isClearModalOpen} onClose={() => setIsClearModalOpen(false)} />
 		</footer>
 	)
 }

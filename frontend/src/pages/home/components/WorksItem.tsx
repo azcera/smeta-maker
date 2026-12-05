@@ -97,10 +97,14 @@ export default function WorkItem({
 			className={`relative ${isDragging ? 'opacity-30' : ''}`}
 		>
 			{isOver && !isDragging && (
-				<span aria-hidden='true' className={`pointer-events-none absolute right-0 left-0 z-10 h-1 rounded-full bg-blue-500 ${insertAfter ? '-bottom-2.5' : '-top-2.5'}`} />
+				<span
+					aria-hidden='true'
+					data-drop-position={insertAfter ? 'after' : 'before'}
+					className={`pointer-events-none absolute inset-x-1 z-10 h-1 rounded-full bg-sky-400 ring-2 ring-slate-100 before:absolute before:-top-0.5 before:-left-1 before:size-2 before:rounded-full before:bg-sky-400 dark:ring-neutral-950 ${insertAfter ? '-bottom-3' : '-top-3'}`}
+				/>
 			)}
 			<div
-				className={`relative rounded-2xl text-white shadow-lg ${isOverlay ? 'cursor-grabbing shadow-2xl' : ''}`}
+				className={`relative rounded-2xl text-white shadow-lg ${isOverlay ? 'cursor-grabbing shadow-2xl' : ''} ${isReorder && !isDragging && !isOverlay ? 'animate-wiggle motion-reduce:animate-none!' : ''}`}
 				style={{ backgroundColor: getUnitColor(work.unit, { isDark }) }}
 			>
 				{isOverlay ? <div className='p-4'>{body}</div> : (
