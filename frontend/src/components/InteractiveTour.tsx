@@ -17,6 +17,15 @@ interface Hint {
 }
 
 function currentHint(step: number, desktop: boolean): Hint {
+	if (!desktop && (step === 4 || step === 5 || step === lastStep) && document.querySelector('#mobile-workspace-menu[hidden]')) {
+		return {
+			selector: '#mobile-menu-button',
+			title: 'Откройте меню',
+			description: step === lastStep ? 'В меню находится список проектов.' :
+				step === 4 ? 'Здесь находится кнопка «Сформировать смету».' : 'Здесь находятся настройки проекта.'
+		}
+	}
+
 	switch (step) {
 		case 0:
 			return document.querySelector('#placeModalInput') ? {
@@ -69,7 +78,7 @@ function currentHint(step: number, desktop: boolean): Hint {
 				title: 'Сформируйте смету',
 				description: desktop
 					? 'Кнопка откроет готовую смету в рабочей области. Из неё можно скачать XLSX или поделиться файлом.'
-					: 'Кнопка внизу экрана откроет готовую смету. Из неё можно скачать XLSX или поделиться файлом.',
+					: 'Кнопка в меню откроет готовую смету. Из неё можно скачать XLSX или поделиться файлом.',
 				side: desktop ? 'right' : 'top',
 				next: true
 			}
@@ -119,7 +128,7 @@ export default function InteractiveTour() {
 	useEffect(() => {
 		const { setTourStep, setShowTour, setIsTourCompleted } = useSmetaStore.getState()
 		const inTraining = location.pathname === trainingPath || location.pathname.startsWith(trainingPath + '/')
-		const atProjectList = location.pathname === '/' && step >= 7
+		const atStartPage = location.pathname === '/' && step >= 7
 
 		function finish() {
 			setIsTourCompleted(true)
@@ -128,7 +137,7 @@ export default function InteractiveTour() {
 			if (inTraining) navigate('/', { replace: true })
 		}
 
-		if (!inTraining && !atProjectList) {
+		if (!inTraining && !atStartPage) {
 			if (enteredTraining.current) finish()
 			return
 		}
@@ -180,7 +189,12 @@ export default function InteractiveTour() {
 
 		renderHint()
 		const observer = new MutationObserver(renderHint)
-		observer.observe(document.getElementById('root') ?? document.body, { childList: true, subtree: true })
+		observer.observe(document.getElementById('root') ?? document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['hidden']
+		})
 		return () => {
 			observer.disconnect()
 			leaving = true

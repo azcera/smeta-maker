@@ -18,6 +18,7 @@ import { playTour } from '../playTour'
 
 interface Props {
 	docked: boolean
+	mobile: boolean
 	drawerOpen: boolean
 	onDrawerChange: (open: boolean) => void
 }
@@ -34,7 +35,7 @@ function menuIcon(Icon: LucideIcon) {
 	return <Icon size={20} className='shrink-0' aria-hidden='true' />
 }
 
-export function WorkspaceSidebar({ docked, drawerOpen, onDrawerChange }: Props) {
+export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }: Props) {
 	const sidebarId = useId()
 	const navigate = useNavigate()
 	const location = useLocation()
@@ -76,8 +77,12 @@ export function WorkspaceSidebar({ docked, drawerOpen, onDrawerChange }: Props) 
 		if (!routeProject && projectId) openProject(projectId)
 	}, [openProject, projectId, routeProject])
 
+	useLayoutEffect(() => {
+		if (mobile && drawerOpen) toggleRef.current?.focus({ preventScroll: true })
+	}, [mobile, drawerOpen])
+
 	function closeDrawer() {
-		toggleRef.current?.focus()
+		if (!mobile) toggleRef.current?.focus()
 		onDrawerChange(false)
 	}
 
@@ -121,14 +126,15 @@ export function WorkspaceSidebar({ docked, drawerOpen, onDrawerChange }: Props) 
 
 	const labelClass = `min-w-0 truncate whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-150 ${expanded ? 'opacity-100' : 'opacity-0'}`
 	const itemClass = sidebarLink
-	const toggleLabel = expanded ? 'Свернуть меню' : 'Развернуть меню'
+	const toggleLabel = mobile ? 'Закрыть меню' : expanded ? 'Свернуть меню' : 'Развернуть меню'
 	const themeLabel = isDark ? 'Включить светлую тему' : 'Включить тёмную тему'
+	const appAction = mobile ? `${headerAction} min-h-14 w-full content-center gap-1 text-xs` : headerAction
 
 	return (
 		<>
 			{!docked && (
 				<div
-					className={`absolute inset-0 z-30 bg-slate-950/45 backdrop-blur-xs dark:bg-black/60 motion-safe:transition-opacity motion-safe:duration-180 ${drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+					className={`absolute inset-0 z-30 motion-safe:transition-opacity motion-safe:duration-180 ${mobile ? 'bg-slate-950/30 backdrop-blur-sm dark:bg-black/40' : 'bg-slate-950/45 backdrop-blur-xs dark:bg-black/60'} ${drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
 					aria-hidden='true'
 					onClick={closeDrawer}
 				/>
@@ -136,18 +142,24 @@ export function WorkspaceSidebar({ docked, drawerOpen, onDrawerChange }: Props) 
 			<div
 				ref={slotRef}
 				className={`${docked ? 'relative z-10' : ''} h-full shrink-0 ${resizing ? '' : 'motion-safe:transition-[width] motion-safe:duration-180 motion-safe:ease-out'}`}
-				style={{ width: docked && expanded ? `clamp(${minExpandedWidth}px, ${widthPercent}%, 25%)` : railWidth }}
+				style={{ width: mobile ? 0 : docked && expanded ? `clamp(${minExpandedWidth}px, ${widthPercent}%, 25%)` : railWidth }}
 			>
 				<aside
-					id={sidebarId}
+					id={mobile ? 'mobile-workspace-menu' : sidebarId}
+					hidden={mobile && !drawerOpen}
 					aria-label='Меню Сметовика'
 					role={drawerOpen ? 'dialog' : undefined}
 					aria-modal={drawerOpen || undefined}
 					className={`flex h-full flex-col overflow-hidden border-r border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 ${
-						docked ? 'relative w-full' : `absolute inset-y-0 left-0 z-40 motion-safe:transition-[width,box-shadow] motion-safe:duration-180 motion-safe:ease-out ${drawerOpen ? 'w-[min(20rem,80%)] shadow-2xl' : 'w-[68px]'}`
+						docked ? 'relative w-full' : mobile
+							? 'absolute inset-y-0 left-0 z-40 w-[min(20rem,85%)] shadow-2xl'
+							: `absolute inset-y-0 left-0 z-40 motion-safe:transition-[width,box-shadow] motion-safe:duration-180 motion-safe:ease-out ${drawerOpen ? 'w-[min(20rem,80%)] shadow-2xl' : 'w-[68px]'}`
 					}`}
 				>
-					<header className='@container shrink-0 border-b border-slate-200 px-2 py-2 dark:border-neutral-800'>
+					<header
+						className='@container shrink-0 border-b border-slate-200 px-2 py-2 dark:border-neutral-800'
+						style={mobile ? { paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))' } : undefined}
+					>
 						<div className='flex flex-wrap items-center gap-x-1'>
 							<button
 								ref={toggleRef}
@@ -162,26 +174,34 @@ export function WorkspaceSidebar({ docked, drawerOpen, onDrawerChange }: Props) 
 								{menuIcon(expanded ? (docked ? PanelLeftClose : X) : Menu)}
 							</button>
 							{expanded && <span className='min-w-0 flex-1 truncate text-lg font-bold'>Сметовик</span>}
-							<div role='group' aria-label='Приложение' className={`flex items-center justify-center gap-1 ${
-								expanded ? 'w-full @min-[17rem]:w-auto' : 'w-full flex-col'
+							<div role='group' aria-label='Приложение' className={`gap-1 ${
+								mobile ? 'grid w-full grid-cols-3' : `flex items-center justify-center ${expanded ? 'w-full @min-[17rem]:w-auto' : 'w-full flex-col'}`
 							}`}>
-								<button type='button' aria-label='Обучение' title='Обучение' className={headerAction} onClick={() => playTour(navigate)}>
+								<button type='button' aria-label='Обучение' title='Обучение' className={appAction} onClick={() => playTour(navigate)}>
 									{menuIcon(CircleHelp)}
+									{mobile && 'Обучение'}
 								</button>
-								<button type='button' aria-label={themeLabel} title={themeLabel} className={headerAction} onClick={() => changeTheme(!isDark)}>
+								<button type='button' aria-label={themeLabel} title={themeLabel} className={appAction} onClick={() => changeTheme(!isDark)}>
 									{menuIcon(isDark ? Sun : Moon)}
+									{mobile && 'Тема'}
 								</button>
-								<button type='button' aria-label='Выход' title='Выход' disabled={pending} className={headerAction} onClick={() => {
+								<button type='button' aria-label='Выход' title='Выход' disabled={pending} className={appAction} onClick={() => {
 									if (drawerOpen) closeDrawer()
 									void run(signOut)
 								}}>
 									{menuIcon(LogOut)}
+									{mobile && 'Выход'}
 								</button>
 							</div>
 						</div>
 					</header>
 
-					<nav id={`${sidebarId}-nav`} aria-label='Навигация и действия' className='app-scroll no-scrollbar flex min-h-0 flex-1 flex-col gap-3 px-1.5 py-3'>
+					<nav
+						id={`${sidebarId}-nav`}
+						aria-label='Навигация и действия'
+						className='app-scroll no-scrollbar flex min-h-0 flex-1 flex-col gap-3 px-1.5 py-3'
+						style={mobile ? { paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' } : undefined}
+					>
 						<section aria-label='Смета и инструменты' className='shrink-0 space-y-1'>
 							<button ref={createRef} type='button' title='Новый проект' className={itemClass} onClick={() => setCreating(true)}>
 								{menuIcon(Plus)}<span className={labelClass}>Новый проект</span>
@@ -194,50 +214,52 @@ export function WorkspaceSidebar({ docked, drawerOpen, onDrawerChange }: Props) 
 							<NavLink to='/catalog/rates' state={projectId ? { projectId } : null} title='Расценки' className={itemClass}>
 								{menuIcon(List)}<span className={labelClass}>Расценки</span>
 							</NavLink>
-							<NavLink id='workspace-ai-link' to={projectPath ? `${projectPath}/settings/ai` : '/ai'} end title='Чат с нейросетью' className={itemClass}>
+							<NavLink id={mobile ? undefined : 'workspace-ai-link'} to={projectPath ? `${projectPath}/settings/ai` : '/ai'} end title='Чат с нейросетью' className={itemClass}>
 								{menuIcon(Sparkles)}<span className={labelClass}>Чат с нейросетью</span>
 							</NavLink>
 						</section>
 
-						<section aria-label='Действия с проектом' className='shrink-0 space-y-1 border-y border-slate-200 py-2 dark:border-neutral-800'>
+						<section aria-label='Действия с проектом' className={`shrink-0 border-y border-slate-200 py-2 dark:border-neutral-800 ${mobile ? 'grid grid-cols-3 gap-1' : 'space-y-1'}`}>
 							{expanded && projectName && (
-								<h2 title={projectName} className='truncate px-3 py-1 text-sm font-semibold'>{projectName}</h2>
+								<h2 title={projectName} className='col-span-3 truncate px-3 py-1 text-sm font-semibold'>{projectName}</h2>
 							)}
 							{projectPath ? (
-								<NavLink id='settingsButton' to={`${projectPath}/settings`} end title='Настройки проекта' className={itemClass}>
-									{menuIcon(Settings)}<span className={labelClass}>Настройки проекта</span>
+								<NavLink id='settingsButton' to={`${projectPath}/settings`} end aria-label='Настройки проекта' title='Настройки проекта' className={mobile ? appAction : itemClass}>
+									{menuIcon(Settings)}<span className={labelClass}>{mobile ? 'Настройки' : 'Настройки проекта'}</span>
 								</NavLink>
 							) : (
-								<button type='button' disabled title='Настройки проекта' className={itemClass}>
-									{menuIcon(Settings)}<span className={labelClass}>Настройки проекта</span>
+								<button type='button' disabled aria-label='Настройки проекта' title='Настройки проекта' className={mobile ? appAction : itemClass}>
+									{menuIcon(Settings)}<span className={labelClass}>{mobile ? 'Настройки' : 'Настройки проекта'}</span>
 								</button>
 							)}
 							<button
 								id='generate-estimate'
 								type='button'
 								disabled={!canExport || saving}
+								aria-label={saving ? 'Создание…' : 'Сформировать смету'}
 								title='Сформировать смету'
-								className={`${sidebarItem} bg-blue-600 text-white transition-colors enabled:hover:bg-blue-700`}
+								className={mobile ? appAction : `${sidebarItem} bg-blue-600 text-white transition-colors enabled:hover:bg-blue-700`}
 								onClick={() => {
 									if (!projectPath) return
 									if (drawerOpen) closeDrawer()
 									save(projectPath)
 								}}
 							>
-								{menuIcon(FileSpreadsheet)}<span className={labelClass}>{saving ? 'Создание…' : 'Сформировать смету'}</span>
+								{menuIcon(FileSpreadsheet)}<span className={`${labelClass} ${mobile ? 'max-[319px]:text-[11px]' : ''}`}>{saving ? 'Создание…' : mobile ? 'Сформировать' : 'Сформировать смету'}</span>
 							</button>
 							<button
 								ref={clearRef}
 								type='button'
 								disabled={!canClear}
+								aria-label='Очистить смету'
 								title='Очистить смету'
-								className={`${itemClass} text-red-700 dark:text-red-400`}
+								className={`${mobile ? appAction : itemClass} text-red-700 dark:text-red-400`}
 								onClick={() => {
 									if (drawerOpen) closeDrawer()
 									setClearingProject(projectId)
 								}}
 							>
-								{menuIcon(Trash2)}<span className={labelClass}>Очистить смету</span>
+								{menuIcon(Trash2)}<span className={labelClass}>{mobile ? 'Очистить' : 'Очистить смету'}</span>
 							</button>
 						</section>
 

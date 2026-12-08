@@ -1,37 +1,20 @@
-import { Check, FileSpreadsheet, Trash } from 'lucide-react'
-import { useState } from 'react'
-import ClearEstimateModal from '../../../components/ClearEstimateModal'
+import { Check } from 'lucide-react'
 import { primaryActionClass } from '../../../components/ui/buttonStyles'
-import { useSmetaStore } from '../../../store/smetaStore'
 
 interface BottomActionBarProps {
 	total: number
 	showTotal: boolean
-	hasWorks: boolean
-	saving: boolean
-	onSaveClick: () => void
+	isReorder: boolean
+	onFinishReorder: () => void
 }
 
 export function BottomActionBar({
 	total,
 	showTotal,
-	hasWorks,
-	saving,
-	onSaveClick
+	isReorder,
+	onFinishReorder
 }: BottomActionBarProps) {
-	const [isClearModalOpen, setIsClearModalOpen] = useState(false)
-	const {
-		places,
-		importedTable,
-		isTransportCost,
-		isTrashCost,
-		isReorder,
-		setIsReorder
-	} = useSmetaStore()
-	const canClear = places.length > 0 || importedTable || isTransportCost || isTrashCost
 	const formattedTotal = `${total.toLocaleString('ru-RU')} ₽`
-	const saveLabel = isReorder ? 'Сохранить изменения' : saving ? 'Создание…' : 'Сформировать смету'
-	const iconButtonClass = 'pointer-events-auto grid size-12 shrink-0 place-items-center rounded-xl bg-gray-300 text-slate-700 hover:bg-gray-200 disabled:opacity-40 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'
 
 	return (
 		<footer className='pointer-events-none absolute inset-x-0 bottom-0 z-30'>
@@ -51,38 +34,18 @@ export function BottomActionBar({
 					<span className='truncate font-semibold text-slate-900 dark:text-white'>{formattedTotal}</span>
 				</div>
 
-				<div className='flex w-full items-center gap-1.5 min-[360px]:gap-2'>
-					{!isReorder && (
-						<button
-							type='button'
-							aria-label='Очистить смету'
-							title='Очистить смету'
-							className={iconButtonClass}
-							disabled={!canClear}
-							onClick={() => setIsClearModalOpen(true)}
-						>
-							<Trash size={22} aria-hidden='true' />
-						</button>
-					)}
+				{isReorder && (
 					<button
 						type='button'
-						aria-label={saveLabel}
-						id={isReorder ? 'saveReorder' : 'generate-estimate'}
-						onClick={isReorder ? () => setIsReorder(false) : onSaveClick}
-						disabled={!isReorder && (saving || !hasWorks)}
+						id='saveReorder'
+						onClick={onFinishReorder}
 						className={`pointer-events-auto flex-1 ${primaryActionClass}`}
 					>
-						{isReorder ? <Check size={22} aria-hidden='true' /> : <FileSpreadsheet size={22} aria-hidden='true' />}
-						{saveLabel}
+						<Check size={22} aria-hidden='true' />
+						Сохранить изменения
 					</button>
-
-				</div>
+				)}
 			</div>
-			{isClearModalOpen && (
-				<div className='pointer-events-auto'>
-					<ClearEstimateModal isOpen onClose={() => setIsClearModalOpen(false)} />
-				</div>
-			)}
 		</footer>
 	)
 }

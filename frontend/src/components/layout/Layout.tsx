@@ -8,7 +8,7 @@ import { WorkspaceExportContext } from '../../pages/home/hooks/useWorkspaceExpor
 import type { ModalMessageType } from '../../types'
 import Modal from '../Modal'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
-import { useWorkspaceMode, WorkspaceContext } from './workspaceMode'
+import { MobileMenuContext, useWorkspaceMode, WorkspaceContext } from './workspaceMode'
 
 export default function Layout() {
 	const mode = useWorkspaceMode()
@@ -20,10 +20,10 @@ export default function Layout() {
 	const { handleSave, saving } = useSmetaExport()
 	const [drawerLocation, setDrawerLocation] = useState<string | null>(null)
 	const desktop = mode !== 'mobile'
-	const drawerOpen = desktop && mode === 'drawer' && drawerLocation === location.key
+	const drawerOpen = mode !== 'dock' && drawerLocation === location.key
 	const [currentLocationKey, setCurrentLocationKey] = useState(location.key)
 
-	if (drawerLocation !== null && (drawerLocation !== location.key || mode !== 'drawer')) {
+	if (drawerLocation !== null && (drawerLocation !== location.key || mode === 'dock')) {
 		setDrawerLocation(null)
 	}
 	if (currentLocationKey !== location.key) {
@@ -46,22 +46,34 @@ export default function Layout() {
 
 	function closePreview() {
 		setEstimate(null)
-		requestAnimationFrame(() => document.getElementById('generate-estimate')?.focus({ preventScroll: true }))
+		requestAnimationFrame(() => document.getElementById(desktop ? 'generate-estimate' : 'mobile-menu-button')?.focus({ preventScroll: true }))
+	}
+
+	function changeDrawer(open: boolean) {
+		setDrawerLocation(open ? location.key : null)
+		if (!open && !desktop) {
+			requestAnimationFrame(() => {
+				if (!document.activeElement?.closest('[role="dialog"]')) {
+					document.getElementById('mobile-menu-button')?.focus({ preventScroll: true })
+				}
+			})
+		}
 	}
 
 	return (
 		<WorkspaceContext.Provider value={desktop}>
 			<WorkspaceExportContext.Provider value={{ save, saving }}>
 				<div className={`relative flex h-full w-full flex-1 overflow-hidden bg-slate-100 text-slate-900 dark:bg-neutral-950 dark:text-white ${desktop ? 'isolate' : ''}`}>
-					{desktop && (
-						<WorkspaceSidebar
-							docked={mode === 'dock'}
-							drawerOpen={drawerOpen}
-							onDrawerChange={open => setDrawerLocation(open ? location.key : null)}
-						/>
-					)}
-					<div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${desktop ? 'workspace-content' : ''}`} inert={drawerOpen}>
-						<div className={estimate ? 'hidden' : 'contents'}><Outlet /></div>
+					<WorkspaceSidebar
+						docked={mode === 'dock'}
+						mobile={!desktop}
+						drawerOpen={drawerOpen}
+						onDrawerChange={changeDrawer}
+					/>
+					<div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${desktop ? 'workspace-content' : 'isolate'}`} inert={drawerOpen}>
+						<MobileMenuContext.Provider value={desktop ? null : { open: () => changeDrawer(true), expanded: drawerOpen }}>
+							<div className={estimate ? 'hidden' : 'contents'}><Outlet /></div>
+						</MobileMenuContext.Provider>
 						{estimate && <EstimatePreview estimate={estimate} onClose={closePreview} />}
 					</div>
 				</div>

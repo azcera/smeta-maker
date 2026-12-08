@@ -23,6 +23,7 @@ export function useWorkspaceMode() {
 }
 
 export const WorkspaceContext = createContext(false)
+export const MobileMenuContext = createContext<{ open: () => void; expanded: boolean } | null>(null)
 
 export function useDesktopWorkspace() {
 	return useContext(WorkspaceContext)

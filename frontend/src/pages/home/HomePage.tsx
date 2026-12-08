@@ -1,11 +1,11 @@
-import { House, Pencil, Plus, Settings } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import {
-	Link,
 	useLocation,
 	useNavigate
 } from 'react-router-dom'
 import { AiChatLink } from '../../components/AiChatLink'
+import { MobileMenuButton } from '../../components/layout/MobileMenuButton'
 import { useDesktopWorkspace } from '../../components/layout/workspaceMode'
 import PlaceModal from '../../components/PlaceModal'
 import { useSmetaStore } from '../../store/smetaStore'
@@ -16,7 +16,6 @@ import { useProjectPath } from '../projects/useProjectPath'
 import { BottomActionBar } from './components/BottomActionBar'
 import { PlaceList } from './components/PlaceList'
 import { useSmartScrollToBottom } from './hooks/useSmartScrollToBottom'
-import { useWorkspaceExport } from './hooks/useWorkspaceExport'
 
 const draftPlaces: Place[] = []
 
@@ -25,7 +24,6 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 	const location = useLocation()
 	const desktop = useDesktopWorkspace()
 	const projectPath = useProjectPath()
-	const { save, saving } = useWorkspaceExport()
 	const {
 		places: projectPlaces,
 		objectName,
@@ -80,7 +78,6 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 		setIsReorder(false)
 	}
 
-	const hasWorks = places.some(place => place.works.length)
 	const total = draft ? 0 :
 		places.reduce((sum, place) => {
 			return sum + place.works.reduce((s, w) => s + w.quantity * w.price, 0)
@@ -94,8 +91,6 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 		navigate(`/projects/${id}`, { state: { addFirstPlace: true } })
 	}
 
-	const headerActionClass = 'grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
-
 	return (
 		<div
 			id='homePage'
@@ -106,11 +101,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 			style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
 		>
 			<header className={`relative z-20 flex shrink-0 items-center gap-1 ${desktop ? 'px-4 py-3 lg:px-7' : 'px-3 pb-1'}`}>
-				{!desktop && (
-					<Link to='/' aria-label='На главную' onClick={() => setIsReorder(false)} className={headerActionClass}>
-						<House size={22} aria-hidden='true' />
-					</Link>
-				)}
+				<MobileMenuButton onClick={() => setIsReorder(false)} />
 				<h1 className={`min-w-0 flex-1 font-bold ${desktop ? 'text-2xl' : 'text-lg leading-6'}`}>
 					{draft ? 'Новый проект' : (
 						<button
@@ -127,18 +118,13 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 					)}
 				</h1>
 				{!desktop && (
-					<>
-						<AiChatLink to={`${projectPath}/settings/ai`} onClick={() => setIsReorder(false)} />
-						<Link id='settingsButton' to={`${projectPath}/settings`} aria-label='Настройки проекта' title='Настройки проекта' onClick={() => setIsReorder(false)} className={headerActionClass}>
-							<Settings size={22} aria-hidden='true' />
-						</Link>
-					</>
+					<AiChatLink to={draft ? '/ai' : `${projectPath}/settings/ai`} onClick={() => setIsReorder(false)} />
 				)}
 			</header>
 			<div
 				ref={scrollContainerRef}
 				onScroll={handleScroll}
-				className={`app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 ${desktop ? 'pb-6 lg:px-7' : 'pb-[calc(7.5rem+max(env(safe-area-inset-bottom,0px),8px))]'}`}
+				className={`app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 ${desktop ? 'pb-6 lg:px-7' : isReorder ? 'pb-[calc(7.5rem+max(env(safe-area-inset-bottom,0px),8px))]' : 'pb-[calc(4.5rem+max(env(safe-area-inset-bottom,0px),8px))]'}`}
 			>
 				<PlaceList
 					places={places}
@@ -164,7 +150,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 					<span className='tabular-nums'>{total.toLocaleString('ru-RU')} ₽</span>
 				</footer>
 			) : (
-				<BottomActionBar total={total} showTotal={!isScrolling} hasWorks={hasWorks} saving={saving} onSaveClick={() => save(projectPath)} />
+				<BottomActionBar total={total} showTotal={!isScrolling} isReorder={isReorder} onFinishReorder={() => setIsReorder(false)} />
 			)}
 
 			<PlaceModal

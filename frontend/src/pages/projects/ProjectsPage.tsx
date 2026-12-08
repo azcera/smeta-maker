@@ -1,11 +1,9 @@
-import { ChevronRight, CircleHelp, Folder, List, LogOut, Plus } from 'lucide-react'
+import { ChevronRight, Folder, List, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { signOut } from '../../api/authApi'
 import { AiChatLink } from '../../components/AiChatLink'
-import { ThemeToggle } from '../../components/ThemeToggle'
-import { playTour } from '../../components/playTour'
-import { hasLegacyEstimates, moveLegacyEstimates, useSmetaStore } from '../../store/smetaStore'
+import { MobileMenuButton } from '../../components/layout/MobileMenuButton'
+import { useSmetaStore } from '../../store/smetaStore'
 import { useEscape } from '../../utils/hooks/useEscape'
 import { ProjectLink } from './ProjectLink'
 
@@ -16,84 +14,30 @@ export default function ProjectsPage() {
 	const { projects, createProject } = useSmetaStore()
 	const [creating, setCreating] = useState(false)
 	const [name, setName] = useState('')
-	const [legacyAvailable, setLegacyAvailable] = useState(hasLegacyEstimates)
-	const [confirmLegacy, setConfirmLegacy] = useState(false)
-	const [pending, setPending] = useState(false)
-	const [error, setError] = useState('')
 	const sortedProjects = Object.values(projects).sort((a, b) => b.updatedAt - a.updatedAt)
 	useEscape(() => {
-		if (creating) {
-			setCreating(false)
-			setName('')
-		} else setConfirmLegacy(false)
-	}, !pending && (creating || confirmLegacy))
+		setCreating(false)
+		setName('')
+	}, creating)
 
 	useEffect(() => {
 		document.title = 'Сметовик | Проекты'
 	}, [])
-
-	async function run(action: () => Promise<void>) {
-		setPending(true)
-		setError('')
-		try {
-			await action()
-		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : 'Не удалось выполнить действие.')
-		} finally {
-			setPending(false)
-		}
-	}
 
 	return (
 		<main
 			id='workspace-projects'
 			className='app-scroll no-scrollbar mx-auto w-full max-w-md flex-1 space-y-5 px-4 lg:max-w-3xl'
 			style={{
-				paddingTop: 'calc(1.25rem + env(safe-area-inset-top, 0px))',
+				paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))',
 				paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))'
 			}}
 		>
-			<header className='flex flex-wrap items-center justify-between gap-2'>
-				<h1 className='text-2xl font-bold'>Сметовик</h1>
-				<div className='flex shrink-0 items-center gap-1'>
-					<AiChatLink to='/ai' />
-					<button
-						type='button'
-						aria-label='Обучение'
-						title='Обучение'
-						onClick={() => playTour(navigate)}
-						className='flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium hover:bg-slate-200 dark:hover:bg-neutral-800'
-					>
-						<CircleHelp size={22} aria-hidden='true' />
-						<span className='hidden min-[480px]:inline'>Обучение</span>
-					</button>
-					<ThemeToggle />
-					<button
-						type='button'
-						aria-label='Выход'
-						title='Выход'
-						disabled={pending}
-						onClick={() => void run(signOut)}
-						className='flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium hover:bg-slate-200 dark:hover:bg-neutral-800'
-					>
-						<LogOut size={22} aria-hidden='true' />
-						<span>Выход</span>
-					</button>
-				</div>
+			<header className='flex items-center gap-1'>
+				<MobileMenuButton />
+				<h1 className='min-w-0 flex-1 truncate text-lg font-bold'>Сметовик</h1>
+				<AiChatLink to='/ai' />
 			</header>
-			{error && <p role='alert' className='text-sm text-red-600 dark:text-red-300'>{error}</p>}
-			{legacyAvailable && (
-				<div className='space-y-2 rounded-xl border border-slate-300 p-3 text-sm dark:border-neutral-700'>
-					{confirmLegacy && <p>Перенесите сметы, только если они принадлежат вам. После переноса они будут доступны в этом аккаунте в данном браузере.</p>}
-					<button type='button' disabled={pending} className='font-semibold underline' onClick={() => {
-						if (!confirmLegacy) return setConfirmLegacy(true)
-						void run(async () => {
-							await moveLegacyEstimates()
-							setLegacyAvailable(false)
-						})
-					}}>{confirmLegacy ? 'Подтвердить перенос' : 'Перенести прежние сметы из этого браузера'}</button>
-				</div>
-			)}
 
 			<Link
 				to='/catalog/rates'

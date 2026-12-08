@@ -2,14 +2,12 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { checkSession, recordActivity, useAuth } from './api/authApi'
 import Layout from './components/layout/Layout'
-import { useDesktopWorkspace } from './components/layout/workspaceMode'
 import ScrollToTop from './components/ScrollToTop'
 import { ErrorPage } from './components/ui/ErrorPage'
 import AiEstimatePage from './pages/ai-estimate/AiEstimatePage'
 import EditWorkPage from './pages/edit-work/EditWorkPage'
 import HomePage from './pages/home/HomePage'
 import ProjectRoute from './pages/projects/ProjectRoute'
-import ProjectsPage from './pages/projects/ProjectsPage'
 import RatesPage from './pages/rates/RatesPage'
 import SettingsPage from './pages/settings/SettingsPage'
 import { selectStorageAccount, syncBrowserTheme, syncSystemTheme, systemTheme, useSmetaStore } from './store/smetaStore'
@@ -17,10 +15,6 @@ import { useIsScreenTooSmall } from './utils/hooks/useIsScreenTooSmall'
 
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'))
 const InteractiveTour = lazy(() => import('./components/InteractiveTour'))
-
-function StartPage() {
-	return useDesktopWorkspace() ? <HomePage draft /> : <ProjectsPage />
-}
 
 function AuthenticatedApp() {
 	const { checkUpdates, showTour } = useSmetaStore()
@@ -45,7 +39,7 @@ function AuthenticatedApp() {
 			<ScrollToTop />
 			<Routes>
 				<Route element={<Layout />}>
-					<Route index element={<StartPage />} />
+					<Route index element={<HomePage draft />} />
 					<Route path='ai' element={<AiEstimatePage />} />
 					<Route path='catalog/rates' element={<RatesPage />} />
 					<Route path='catalog/rates/category' element={<RatesPage />} />
