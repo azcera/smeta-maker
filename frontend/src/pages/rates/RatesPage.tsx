@@ -1,7 +1,9 @@
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useDesktopWorkspace } from '../../components/layout/workspaceMode'
 import { useSmetaStore } from '../../store/smetaStore'
+import { useEscape } from '../../utils/hooks/useEscape'
 import { searchWorks } from '../edit-work/workSearch'
 
 function categoryName(category: string) {
@@ -9,12 +11,20 @@ function categoryName(category: string) {
 }
 
 export default function RatesPage() {
+	const navigate = useNavigate()
+	const { state } = useLocation()
+	const desktop = useDesktopWorkspace()
+	const projects = useSmetaStore(store => store.projects)
 	const dbWorks = useSmetaStore(state => state.dbWorks)
 	const dbWorksLoaded = useSmetaStore(state => state.dbWorksLoaded)
 	const checkUpdates = useSmetaStore(state => state.checkUpdates)
 	const [params, setParams] = useSearchParams()
 	const [retrying, setRetrying] = useState(false)
 	const category = params.get('category')
+	const projectId = desktop && typeof state?.projectId === 'string' && Object.hasOwn(projects, state.projectId) ? state.projectId : null
+	const backPath = category === null ? (projectId ? `/projects/${projectId}` : '/') : '/catalog/rates'
+	const backState = category === null ? null : state
+	useEscape(() => navigate(backPath, { state: backState }))
 	const query = params.get('q') ?? ''
 	const hasQuery = Boolean(query.trim())
 	const title = category ?? 'Расценки'
@@ -48,13 +58,14 @@ export default function RatesPage() {
 
 	return (
 		<main
-			className='mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-4 px-4'
+			className='workspace-page mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-4 px-4 lg:max-w-3xl'
 			style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
 		>
 			<header className='flex items-center gap-2'>
 				<Link
-					to={category === null ? '/' : '/catalog/rates'}
-					aria-label={category === null ? 'К проектам' : 'К категориям'}
+					to={backPath}
+					state={backState}
+					aria-label={category === null ? (projectId ? 'К смете' : 'К проектам') : 'К категориям'}
 					className='grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
 				>
 					<ArrowLeft size={22} aria-hidden='true' />
@@ -85,6 +96,7 @@ export default function RatesPage() {
 							<li key={name}>
 								<Link
 									to={{ pathname: '/catalog/rates/category', search: new URLSearchParams({ category: name }).toString() }}
+									state={state}
 									className='flex min-h-12 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
 								>
 									<span className='min-w-0 wrap-break-word'>{name}</span>

@@ -1,18 +1,19 @@
-import { ArrowRight, ArrowUp, Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, ArrowUp, History, Plus } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Header } from '../../components/layout/Header'
-import Modal from '../../components/Modal'
+import { useDesktopWorkspace } from '../../components/layout/workspaceMode'
 import { SelectComponent } from '../../components/SelectComponent'
-import { useProjectPath } from '../projects/useProjectPath'
 import { buildDraft, formatMoney } from './aiDraft'
 import type { AiReply } from './aiDraft'
-import { applyDraft, chooseRate, discardDraft, resetChat, sendChatMessage, setChatText, touchChat, useAiChat } from './chatSession'
+import { getChatSession } from './chatSession'
 import { RoomDiagram } from './RoomDiagram'
 
 const panel = 'rounded-2xl border border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900'
 const primary = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 font-semibold text-white enabled:cursor-pointer hover:bg-blue-700 disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-neutral-200'
 const field = 'rounded-xl border border-slate-300 bg-slate-50 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-800'
+const headerButton = 'grid size-12 cursor-pointer place-items-center rounded-xl border border-slate-200 bg-white hover:bg-slate-200 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
+const historyDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
 
 function CatalogMatches({ rows }: { rows: NonNullable<AiReply['catalog']> }) {
 	if (!rows.length) return <p className='mt-2 text-sm'>По этому запросу в справочнике нет совпадений.</p>
@@ -38,8 +39,11 @@ function CatalogMatches({ rows }: { rows: NonNullable<AiReply['catalog']> }) {
 	)
 }
 
-function DraftReview() {
-	const { pending, busy } = useAiChat()
+type ChatSession = ReturnType<typeof getChatSession>
+
+function DraftReview({ session, newProject }: { session: ChatSession; newProject: boolean }) {
+	const { pending, busy } = session.useAiChat()
+	const { applyDraft, chooseRate, discardDraft } = session
 	const preview = useMemo(() => {
 		if (!pending) return null
 		try {
@@ -52,7 +56,7 @@ function DraftReview() {
 	const { draft, error } = preview
 	return (
 		<section aria-label='Черновик сметы' className={`${panel} space-y-3 p-4`}>
-			<h2 className='font-semibold'>Черновик изменений</h2>
+			<h2 className='font-semibold'>{newProject ? 'Черновик нового проекта' : 'Черновик изменений'}</h2>
 			{pending.operations.map((operation, index) => {
 				if ((operation.type !== 'addWork' && operation.type !== 'updateWork') || !operation.rates) return null
 				const choice = pending.choices[index]
@@ -103,14 +107,16 @@ function DraftReview() {
 				</>
 			)}
 			<div className='flex flex-wrap items-center gap-3'>
-				<button type='button' className={`${primary} px-4`} disabled={busy || !draft || draft.unresolved || !draft.changes.length} onClick={applyDraft}>Применить к смете</button>
+				<button type='button' className={`${primary} px-4`} disabled={busy || !draft || draft.unresolved || !draft.changes.length} onClick={applyDraft}>
+					{newProject ? 'Создать проект' : 'Применить к смете'}
+				</button>
 				<button type='button' className='min-h-12 cursor-pointer px-2 text-sm text-slate-600 dark:text-neutral-400 disabled:opacity-40' disabled={busy} onClick={discardDraft}>Отклонить</button>
 			</div>
 		</section>
 	)
 }
 
-function Clarification({ question, options }: NonNullable<AiReply['clarification']>) {
+function Clarification({ question, options, send }: NonNullable<AiReply['clarification']> & { send: ChatSession['sendChatMessage'] }) {
 	const [answer, setAnswer] = useState('')
 	return (
 		<fieldset className='mt-3 space-y-2 border-t border-slate-200 pt-2 dark:border-neutral-700'>
@@ -121,72 +127,127 @@ function Clarification({ question, options }: NonNullable<AiReply['clarification
 					<span>{option}</span>
 				</label>
 			))}
-			<button type='button' disabled={!answer} onClick={() => void sendChatMessage(answer)} className={`${primary} px-4`}>Подтвердить</button>
+			<button type='button' disabled={!answer} onClick={() => void send(answer)} className={`${primary} px-4`}>Подтвердить</button>
 		</fieldset>
 	)
 }
 
 export default function AiEstimatePage() {
-	const projectPath = useProjectPath()
+	const { projectId } = useParams()
+	const projectPath = projectId ? `/projects/${projectId}` : '/'
+	const session = getChatSession(projectId)
+	const { openChat, sendChatMessage, setChatText, startNewChat } = session
+	const desktop = useDesktopWorkspace()
 	const navigate = useNavigate()
-	const { messages, plans, text, busy, error } = useAiChat()
-	const [confirmNewChat, setConfirmNewChat] = useState(false)
+	const { messages, plans, text, busy, error, chatId, history, historyError } = session.useAiChat()
+	const [historyOpen, setHistoryOpen] = useState(false)
+	const historyId = useId()
+	const historyButton = useRef<HTMLButtonElement>(null)
+	const chat = useRef<HTMLDivElement>(null)
+	const messageList = useRef<HTMLDivElement>(null)
 	const lastMessage = useRef<HTMLDivElement>(null)
 	const waitingIndicator = useRef<HTMLParagraphElement>(null)
 	const requestInput = useRef<HTMLTextAreaElement>(null)
 
+	useLayoutEffect(() => {
+		const viewport = window.visualViewport
+		const page = chat.current
+		if (!viewport || !page || desktop) return
+
+		function fitViewport() {
+			if (!viewport || !page) return
+			page.style.top = `${viewport.offsetTop}px`
+			page.style.setProperty('--chat-height', `${viewport.height}px`)
+		}
+
+		fitViewport()
+		viewport.addEventListener('resize', fitViewport)
+		viewport.addEventListener('scroll', fitViewport)
+		return () => {
+			viewport.removeEventListener('resize', fitViewport)
+			viewport.removeEventListener('scroll', fitViewport)
+			page.style.removeProperty('top')
+			page.style.removeProperty('--chat-height')
+		}
+	}, [desktop])
+
 	useEffect(() => {
 		document.title = 'Сметовик | ИИ-помощник'
-		touchChat()
-		const onVisible = () => { if (!document.hidden) touchChat() }
-		document.addEventListener('visibilitychange', onVisible)
-		return () => document.removeEventListener('visibilitychange', onVisible)
 	}, [])
 
 	useEffect(() => {
-		lastMessage.current?.scrollIntoView({ block: 'start' })
-		waitingIndicator.current?.scrollIntoView({ block: 'nearest' })
-	}, [messages])
+		const list = messageList.current
+		if (!list) return
+		if (waitingIndicator.current) list.scrollTop = list.scrollHeight
+		else if (lastMessage.current) {
+			list.scrollTop += lastMessage.current.getBoundingClientRect().top - list.getBoundingClientRect().top
+		} else list.scrollTop = 0
+	}, [busy, chatId, messages])
 
-	function startNewChat() {
-		resetChat()
-		setConfirmNewChat(false)
+	function newChat() {
+		startNewChat()
+		setHistoryOpen(false)
 		requestInput.current?.focus()
 	}
 
 	return (
-		<div className='relative mx-auto flex h-full w-full max-w-md flex-col overflow-hidden'>
+		<div ref={chat} className={`workspace-page inset-x-0 top-0 mx-auto flex w-full max-w-md flex-col overflow-hidden lg:max-w-3xl ${desktop ? 'relative h-full' : 'fixed h-[var(--chat-height,100dvh)]'}`}>
 			<Header
 				onBackClick={() => navigate(projectPath)}
-				backLabel='К смете'
+				backLabel={projectId ? 'К смете' : 'К проектам'}
 				title='Сметовик'
-				subtitle='Нейросеть для плана и правок сметы'
+				subtitle={projectId ? 'Нейросеть для плана и правок сметы' : 'Нейросеть для новых проектов'}
 				action={
-					<button
-						type='button'
-						aria-label='Новый чат'
-						title='Новый чат'
-						className='grid size-12 cursor-pointer place-items-center rounded-xl border border-slate-200 bg-white hover:bg-slate-200 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
-						onClick={() => messages.length || text ? setConfirmNewChat(true) : startNewChat()}
-					><Plus size={21} /></button>
+					<div className='flex gap-2'>
+						<button ref={historyButton} type='button' aria-label='История чатов' title='История чатов'
+							aria-expanded={historyOpen} aria-controls={historyId} className={headerButton} onClick={() => setHistoryOpen(value => !value)}>
+							<History size={21} aria-hidden='true' />
+						</button>
+						<button type='button' aria-label='Новый чат' title='Новый чат' className={headerButton} onClick={newChat}>
+							<Plus size={21} aria-hidden='true' />
+						</button>
+					</div>
 				}
 			/>
-			<div className='app-scroll flex min-h-0 flex-1 flex-col gap-3 px-4 pt-1 pb-4'>
+			<section id={historyId} aria-label='История чатов' hidden={!historyOpen}
+				className={`${panel} app-scroll mx-4 mb-3 max-h-[30dvh] shrink-0 overflow-y-auto p-2`}>
+				{history.length ? (
+					<ul>
+						{history.map(({ id, title, updatedAt }) => (
+							<li key={id}>
+								<button type='button' aria-current={id === chatId ? 'true' : undefined}
+									className='block min-h-12 w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-100 aria-[current=true]:bg-slate-100 dark:hover:bg-neutral-800 dark:aria-[current=true]:bg-neutral-800'
+									onClick={() => {
+										openChat(id)
+										setHistoryOpen(false)
+										historyButton.current?.focus()
+									}}>
+									<span className='block truncate text-sm font-medium'>{title}</span>
+									<span className='block text-xs text-slate-600 dark:text-neutral-400'>{historyDate.format(updatedAt)}</span>
+								</button>
+							</li>
+						))}
+					</ul>
+				) : <p className='px-3 py-2 text-sm text-slate-600 dark:text-neutral-400'>История пока пуста.</p>}
+			</section>
+			<div ref={messageList} className='app-scroll flex min-h-0 flex-1 flex-col gap-3 px-4 pt-1 pb-4'>
 				{!messages.length && (
 					<div className={`${panel} p-4`}>
-						<p>Опишите помещение и отделку или попросите изменить текущую смету.</p>
+						<p>{projectId
+							? 'Опишите помещение и отделку или попросите изменить текущую смету.'
+							: 'Попросите создать проект. Укажите название и, если нужно сразу составить смету, опишите помещения и работы.'}</p>
 					</div>
 				)}
 				<div role='log' aria-label='Переписка' className='flex flex-col gap-3 empty:hidden'>
-					{messages.map(({ role, content, openEstimate, catalog, clarification }, index) => (
-						<div ref={index === messages.length - 1 ? lastMessage : undefined} key={index} className={`max-w-[95%] rounded-2xl px-4 py-3 text-sm ${role === 'user' ? 'self-end bg-blue-600 text-white dark:bg-neutral-800' : `${panel} self-start`}`}>
+					{messages.map(({ role, content, projectId: targetId, catalog, clarification }, index) => (
+						<div ref={index === messages.length - 1 ? lastMessage : undefined} key={`${chatId}:${index}`} className={`max-w-[95%] rounded-2xl px-4 py-3 text-sm ${role === 'user' ? 'self-end bg-blue-600 text-white dark:bg-neutral-800' : `${panel} self-start`}`}>
 							<span className='sr-only'>{role === 'user' ? 'Вы' : 'Сметовик'}</span>
 							<p className='whitespace-pre-wrap wrap-anywhere'>
 								{role === 'user' ? <span className='select-text'>{content}</span> : content}
 							</p>
 							{catalog && <CatalogMatches rows={catalog} />}
-							{clarification && index === messages.length - 1 && <Clarification {...clarification} />}
-							{openEstimate && <Link to={projectPath} className='mt-2 inline-flex min-h-12 items-center gap-2 font-semibold text-blue-700 hover:underline dark:text-blue-400'>Открыть смету <ArrowRight size={16} /></Link>}
+							{clarification && index === messages.length - 1 && <Clarification {...clarification} send={sendChatMessage} />}
+							{targetId && <Link to={`/projects/${targetId}`} className='mt-2 inline-flex min-h-12 items-center gap-2 font-semibold text-blue-700 hover:underline dark:text-blue-400'>{projectId ? 'Открыть смету' : 'Открыть проект'} <ArrowRight size={16} /></Link>}
 						</div>
 					))}
 				</div>
@@ -201,11 +262,12 @@ export default function AiEstimatePage() {
 					</p>
 				)}
 				{plans.map(plan => <RoomDiagram key={plan.name} plan={plan} />)}
-				<DraftReview />
+				<DraftReview session={session} newProject={!projectId} />
 				{error && <p role='alert' className='text-sm text-red-700 dark:text-red-400'>{error}</p>}
 			</div>
+			{historyError && <p role='alert' className='px-4 pb-2 text-sm text-red-700 dark:text-red-400'>{historyError}</p>}
 			<form className='flex shrink-0 items-end gap-2 border-t border-slate-200 px-4 pt-3 dark:border-neutral-800' style={{ paddingBottom: 'calc(.75rem + env(safe-area-inset-bottom, 0px))' }} onSubmit={event => { event.preventDefault(); void sendChatMessage() }}>
-				<textarea ref={requestInput} className={`${field} max-h-36 min-h-12 min-w-0 flex-1 field-sizing-content resize-none overflow-y-auto py-[13px] text-base leading-5`} aria-label='Сообщение Сметовику' placeholder='Напишите сообщение' rows={1} maxLength={4000} value={text} onChange={event => setChatText(event.target.value)}
+				<textarea ref={requestInput} className={`${field} max-h-[min(9rem,calc(var(--chat-height,100dvh)/4))] min-h-12 min-w-0 flex-1 field-sizing-content resize-none overflow-y-auto py-[13px] text-base leading-5`} aria-label='Сообщение Сметовику' placeholder='Напишите сообщение' rows={1} maxLength={4000} value={text} onChange={event => setChatText(event.target.value)}
 					onKeyDown={event => {
 						if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
 						event.preventDefault()
@@ -214,13 +276,6 @@ export default function AiEstimatePage() {
 				/>
 				<button type='submit' aria-label='Отправить' className={`${primary} size-12 shrink-0`} disabled={busy || !text.trim()}><ArrowUp size={22} /></button>
 			</form>
-			<Modal
-				isOpen={confirmNewChat}
-				onClose={() => setConfirmNewChat(false)}
-				title='Начать новый чат?'
-				description='Переписка и черновик чата будут очищены. В новом чате можно продолжить работу с текущей сметой.'
-				buttons={{ grey: { title: 'Отмена', onClick: () => setConfirmNewChat(false) }, blue: { title: 'Новый чат', onClick: startNewChat } }}
-			/>
 		</div>
 	)
 }

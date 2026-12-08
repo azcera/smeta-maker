@@ -1,6 +1,7 @@
 import {
 	DndContext,
 	DragOverlay,
+	KeyboardSensor,
 	PointerSensor,
 	useDroppable,
 	useSensor,
@@ -13,10 +14,12 @@ import {
 } from '@dnd-kit/core'
 import { Plus } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
+import { useDesktopWorkspace } from '../../../components/layout/workspaceMode'
 import Modal from '../../../components/Modal'
 import PlaceModal from '../../../components/PlaceModal'
 import { useSmetaStore } from '../../../store/smetaStore'
 import type { Place, Work } from '../../../types'
+import { useEscape } from '../../../utils/hooks/useEscape'
 import { ActionsMenu } from './ActionsMenu'
 import WorkItem from './WorksItem'
 
@@ -32,11 +35,12 @@ interface WorkDrop {
 	index: number
 }
 
-const detectDrop: CollisionDetection = ({ pointerCoordinates }) => {
-	if (!pointerCoordinates) return []
-
+const detectDrop: CollisionDetection = ({ pointerCoordinates, collisionRect }) => {
 	// Hit-test the visible layout, since the preview moves rows during the drag.
-	const { x, y } = pointerCoordinates
+	const { x, y } = pointerCoordinates ?? {
+		x: collisionRect.left + collisionRect.width / 2,
+		y: collisionRect.top + collisionRect.height / 2
+	}
 	const hit = document.elementFromPoint(x, y)
 	const place = hit?.closest<HTMLElement>('[data-work-drop-place]')
 	if (!place) return []
@@ -58,7 +62,7 @@ const keepOverlayAligned: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 function PlaceDropTarget({ place, enabled, children }: { place: Place; enabled: boolean; children: ReactNode }) {
 	const { setNodeRef } = useDroppable({ id: `place:${place.id}`, disabled: !enabled })
 	return (
-		<div ref={setNodeRef} data-work-drop-place={place.id} data-work-count={place.works.length} className='w-full max-w-md space-y-3 rounded-2xl'>
+		<div ref={setNodeRef} data-work-drop-place={place.id} data-work-count={place.works.length} className='w-full space-y-3 rounded-2xl'>
 			{children}
 		</div>
 	)
@@ -84,6 +88,7 @@ export function PlaceList({
 	const [editingPlace, setEditingPlace] = useState<Place | undefined>()
 	const [revealedWorkId, setRevealedWorkId] = useState<string | null>(null)
 	const [dropTarget, setDropTarget] = useState<WorkDrop | null>(null)
+	const showWorkActions = useDesktopWorkspace()
 
 	const [activeWork, setActiveWork] = useState<{
 		place: Place
@@ -91,11 +96,16 @@ export function PlaceList({
 		height: number
 	} | null>(null)
 
-	const sensors = useSensors(
-		useSensor(PointerSensor, {
-			activationConstraint: { distance: 8 }
-		})
-	)
+	useEscape(() => {
+		if (!activeWork) {
+			document.querySelector<HTMLElement>('[data-work-link][data-open]')?.focus()
+			setRevealedWorkId(null)
+		}
+	}, Boolean(activeWork || (!isReorder && !showWorkActions && revealedWorkId)), 'control')
+
+	const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+	const keyboardSensor = useSensor(KeyboardSensor)
+	const sensors = useSensors(pointerSensor, showWorkActions ? keyboardSensor : undefined)
 
 	const handleDragStart = ({ active, activatorEvent }: DragStartEvent) => {
 		const place = places.find(item => item.id === active.data.current?.placeId)
@@ -127,7 +137,7 @@ export function PlaceList({
 	}
 
 	const handleDragEnd = ({ collisions }: DragEndEvent) => {
-		if (isReorder && activeWork && dropTarget && collisions?.length) {
+		if ((isReorder || showWorkActions) && activeWork && dropTarget && collisions?.length) {
 			moveWork(activeWork.work.id, activeWork.place.id, dropTarget.placeId, dropTarget.index)
 		}
 		resetDrag()
@@ -177,7 +187,7 @@ export function PlaceList({
 						/>
 					)
 					return (
-						<PlaceDropTarget key={place.id} place={place} enabled={isReorder}>
+						<PlaceDropTarget key={place.id} place={place} enabled={isReorder || showWorkActions}>
 							<div
 								className={`sticky top-0 z-20 flex items-center justify-between gap-2 py-2 has-[[aria-expanded=true]]:z-30 ${
 									isDark
@@ -201,7 +211,7 @@ export function PlaceList({
 										type='button'
 										aria-label='Добавить работу'
 										onClick={() => onAddWorkClick(place.id)}
-										className='flex min-h-12 items-center gap-1.5 rounded-xl bg-blue-100 px-3 font-semibold text-blue-800 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'
+										className='flex min-h-12 items-center gap-1.5 rounded-xl bg-blue-600 px-3 font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-500'
 									>
 										<Plus size={20} aria-hidden='true' />
 										Работа
@@ -232,6 +242,7 @@ export function PlaceList({
 													id={index === 0 ? ['firstWorkItem', 'secondWorkItem'][workIndex] : undefined}
 													place={place}
 													work={work}
+													showActions={showWorkActions}
 													swipeOpen={revealedWorkId === work.id}
 													onSwipeOpenChange={open => setRevealedWorkId(current => open ? work.id : current === work.id ? null : current)}
 												/>

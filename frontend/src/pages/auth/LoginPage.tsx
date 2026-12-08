@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { isValidPhoneNumber } from 'react-phone-number-input/input'
 import { signIn } from '../../api/authApi'
 import { ThemeToggle } from '../../components/ThemeToggle'
+import { useEscape } from '../../utils/hooks/useEscape'
 
 const inputClass = 'peer min-h-13 w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-11 pr-4 text-base text-slate-900 outline-none transition-colors placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 aria-invalid:border-red-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-blue-500 dark:aria-invalid:border-red-400'
 const iconClass = 'pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-slate-500 peer-focus:text-blue-600 dark:text-neutral-400 dark:peer-focus:text-blue-400'
@@ -19,6 +20,7 @@ export default function LoginPage() {
 	const [phoneError, setPhoneError] = useState('')
 	const [passwordError, setPasswordError] = useState('')
 	const [showPassword, setShowPassword] = useState(false)
+	useEscape(() => setShowPassword(false), showPassword)
 	const [pending, setPending] = useState(false)
 	const [error, setError] = useState('')
 	const phone = `+7${phoneDigits}`

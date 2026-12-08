@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useSmetaStore } from '../store/smetaStore'
+import { useEscape } from '../utils/hooks/useEscape'
 
 export type SwitcherOption = {
 	id: string
@@ -33,7 +34,12 @@ export function SelectComponent({
 	const [isOpen, setIsOpen] = useState(false)
 	const [isMobile, setIsMobile] = useState(false)
 	const containerRef = useRef<HTMLDivElement>(null)
+	const triggerRef = useRef<HTMLButtonElement>(null)
 	const { isDark } = useSmetaStore()
+	useEscape(() => {
+		setIsOpen(false)
+		triggerRef.current?.focus()
+	}, isOpen && !isMobile && !disabled, 'popup')
 
 	const themeClasses = isDark
 		? 'bg-neutral-800 text-white'
@@ -134,14 +140,12 @@ export function SelectComponent({
 			}
 		>
 			<button
+				ref={triggerRef}
 				type='button'
 				disabled={disabled}
 				aria-label={`${name}: ${selected?.name ?? placeholder}`}
 				aria-expanded={isOpen && !disabled}
 				onClick={() => setIsOpen(prev => !prev)}
-				onKeyDown={event => {
-					if (event.key === 'Escape') setIsOpen(false)
-				}}
 				className={
 					buttonClassName ??
 					`${themeClasses} min-h-12 w-full flex items-center justify-between pr-10 pl-2  rounded-md truncate text-left`

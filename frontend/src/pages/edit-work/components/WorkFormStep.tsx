@@ -55,7 +55,7 @@ export function WorkFormStep({
 	return (
 		<div
 			id='editingPage'
-			className={`max-w-md mx-auto flex flex-col h-full min-h-0 overflow-hidden w-full ${
+			className={`workspace-page max-w-md lg:max-w-3xl mx-auto flex flex-col h-full min-h-0 overflow-hidden w-full ${
 				isDark ? 'bg-neutral-950' : 'bg-slate-100'
 			}`}
 		>
@@ -184,7 +184,7 @@ export function WorkFormStep({
 						id='addWorkButton'
 						type='submit'
 						className={`select-none w-full min-h-14 font-semibold rounded-2xl flex items-center justify-center gap-2 cursor-pointer ${
-							isDark
+							isDark && !isNew
 								? 'bg-white text-black hover:bg-neutral-100'
 								: 'bg-blue-600 text-white hover:bg-blue-700'
 						}`}

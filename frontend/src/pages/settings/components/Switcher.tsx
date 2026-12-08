@@ -1,101 +1,57 @@
 import type { LucideIcon } from 'lucide-react'
-import type { ChangeEvent } from 'react'
-import { useSmetaStore } from '../../../store/smetaStore'
+import { useId, type ChangeEvent } from 'react'
 
 interface Props {
-	icons: {
-		dark: LucideIcon
-		light?: LucideIcon
-	}
-	switchable: boolean
-	setSwitchable: (value: boolean) => void
+	icon: LucideIcon
 	title: string
-	description: {
-		enabled: string
-		disabled: string
-	}
+	description?: string
+	checked: boolean
+	onToggle: (value: boolean) => void
 	inputValue?: string
-	onInputChange?: (e: ChangeEvent<HTMLInputElement>) => void
+	onInputChange?: (event: ChangeEvent<HTMLInputElement>) => void
 }
 
-export default function Switcher({
-	icons,
-	switchable,
-	setSwitchable,
-	title,
-	description,
-	inputValue,
-	onInputChange
-}: Props) {
-	const { isDark } = useSmetaStore()
-
-	const IconToRender = isDark ? icons.dark : icons.light || icons.dark
-
+export default function Switcher({ icon: Icon, title, description, checked, onToggle, inputValue, onInputChange }: Props) {
+	const inputId = useId()
 	return (
-		<div
-			className={`select-none rounded-2xl p-5 ${
-				isDark ? 'bg-neutral-900' : 'bg-white border border-slate-200 shadow-sm'
-			}`}
-		>
-			<div className='flex items-center justify-between gap-3'>
-				<div className='flex min-w-0 flex-1 items-center gap-3'>
-					<IconToRender
-						className={`size-5 shrink-0 ${isDark ? 'text-blue-400' : 'text-amber-500'}`}
-					/>
-
-					<div>
-						<p className='font-medium text-sm'>{title}</p>
-						<p
-							className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}
-						>
-							{switchable ? description.enabled : description.disabled}
-						</p>
-					</div>
+		<div className='py-2'>
+			<div className='flex items-center gap-3'>
+				<div className='grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'>
+					<Icon size={18} aria-hidden='true' />
 				</div>
-
+				<div className='min-w-0 flex-1'>
+					<p className='text-sm font-semibold'>{title}</p>
+					{description && <p className='text-xs text-slate-600 dark:text-neutral-400'>{description}</p>}
+				</div>
 				<button
-					type="button"
-					role="switch"
+					type='button'
+					role='switch'
 					aria-label={title}
-					aria-checked={switchable}
-					onClick={() => setSwitchable(!switchable)}
-					className='grid h-12 w-14 shrink-0 place-items-center rounded-full'
+					aria-checked={checked}
+					onClick={() => onToggle(!checked)}
+					className='grid size-12 shrink-0 place-items-center rounded-full focus-visible:outline-blue-500'
 				>
-					<span
-						className={`relative h-8 w-14 rounded-full transition-colors ${
-							switchable ? 'bg-blue-600' : 'bg-slate-300'
-						}`}
-					>
-						<span className={`absolute top-1 left-1 size-6 rounded-full bg-white shadow transition-transform ${switchable ? 'translate-x-6' : ''}`} />
+					<span className={`relative h-6 w-11 rounded-full transition-colors ${checked ? 'bg-blue-600' : 'bg-slate-400 dark:bg-neutral-600'}`}>
+						<span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow motion-safe:transition-transform ${checked ? 'translate-x-5' : ''}`} />
 					</span>
 				</button>
 			</div>
-			{inputValue ? (
-				<>
-					<div
-						className={`flex items-center mt-5 space-x-5 ${switchable ? 'opacity-100' : 'opacity-30'}`}
-					>
-						<input
-							type='number'
-							aria-label={title + ', ₽'}
-							step='any'
-							disabled={!switchable}
-							inputMode='decimal'
-							min='0'
-							value={inputValue}
-							onChange={onInputChange}
-							className={` w-full px-4 py-3 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
-								isDark
-									? 'bg-neutral-800 border border-neutral-700 text-white '
-									: 'bg-slate-50 border border-slate-200 text-slate-900 '
-							}
-					
-					`}
-						/>
-						<label htmlFor=''>руб.</label>
-					</div>
-				</>
-			) : null}
+			{checked && inputValue !== undefined && (
+				<div className='mt-2 flex items-center justify-between gap-3 pl-12'>
+					<label htmlFor={inputId} className='text-xs text-slate-600 dark:text-neutral-400'>Сумма, ₽</label>
+					<input
+						id={inputId}
+						type='number'
+						aria-label={`${title}, ₽`}
+						step='any'
+						inputMode='decimal'
+						min='0'
+						value={inputValue}
+						onChange={onInputChange}
+						className='min-w-0 w-32 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base outline-none focus:ring-2 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-800'
+					/>
+				</div>
+			)}
 		</div>
 	)
 }

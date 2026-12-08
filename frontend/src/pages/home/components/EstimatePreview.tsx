@@ -1,15 +1,16 @@
 import { Download, Minus, Plus, Share } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { createPortal } from 'react-dom'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { GeneratedSmeta } from '../../../api/smetaApi'
 import { Header } from '../../../components/layout/Header'
+import { useDesktopWorkspace } from '../../../components/layout/workspaceMode'
 import { primaryActionClass } from '../../../components/ui/buttonStyles'
 import { sheetZoomMax, sheetZoomMin, useEstimateSheetZoom } from '../hooks/useEstimateSheetZoom'
 import './EstimatePreview.css'
 
-const columns = ['A', 'B', 'C', 'D', 'E', 'F']
 const defaultColumnWidths = [37, 458, 69, 69, 112, 100]
 const rowNumberWidth = 25
+const emptyColumnWidth = 64
+const defaultRowHeight = 20
 const zoomButtonClass = 'grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-200 focus-visible:outline-blue-500 disabled:opacity-40 dark:hover:bg-neutral-700'
 const arrowOffsets: Record<string, [number, number] | undefined> = {
 	ArrowUp: [-1, 0],
@@ -31,16 +32,34 @@ interface SheetDrag {
 	top: number
 }
 
+function columnLetter(index: number) {
+	let letter = ''
+	for (let column = index + 1; column > 0; column = Math.floor((column - 1) / 26)) {
+		letter = String.fromCharCode(65 + (column - 1) % 26) + letter
+	}
+	return letter
+}
+
 export function EstimatePreview({ estimate, onClose }: Props) {
-	const dialogRef = useRef<HTMLDialogElement>(null)
+	const desktop = useDesktopWorkspace()
+	const headingContainer = useRef<HTMLDivElement>(null)
 	const dragRef = useRef<SheetDrag | null>(null)
+	const headingRef = useRef<HTMLTableSectionElement>(null)
+	const rowsRef = useRef<HTMLTableSectionElement>(null)
 	const { sheetRef, zoom, zoomIn, zoomOut } = useEstimateSheetZoom()
 	const [selected, setSelected] = useState<{ row: number; column: number } | null>(null)
 	const [shareMessage, setShareMessage] = useState('')
 	const [sharing, setSharing] = useState(false)
+	const [empty, setEmpty] = useState({ rows: 0, columns: 0 })
 	const scale = zoom / 100
 	const columnWidths = estimate.columnWidths ?? defaultColumnWidths
 	const sheetWidth = (rowNumberWidth + columnWidths.reduce((sum, width) => sum + width, 0)) * scale
+	const emptyWidth = emptyColumnWidth * scale
+	const emptyHeight = defaultRowHeight * scale
+	const columns = Array.from({ length: columnWidths.length + empty.columns }, (_, index) => columnLetter(index))
+	const extraColumns = columns.slice(columnWidths.length)
+	const lastRow = estimate.preview.at(-1)?.number ?? 0
+	const activeSelection = selected && selected.row <= lastRow + empty.rows && selected.column <= columns.length ? selected : null
 	const file = useMemo(() => {
 		const bytes = Uint8Array.from(atob(estimate.xlsx), byte => byte.charCodeAt(0))
 		return new File([bytes], estimate.filename, {
@@ -48,16 +67,46 @@ export function EstimatePreview({ estimate, onClose }: Props) {
 		})
 	}, [estimate.filename, estimate.xlsx])
 
-	useEffect(() => {
-		const dialog = dialogRef.current
-		const trigger = document.activeElement
-		if (!dialog || dialog.open) return
-		dialog.showModal()
-		return () => {
-			dialog.close()
-			if (trigger instanceof HTMLElement) trigger.focus()
-		}
+	useLayoutEffect(() => {
+		headingContainer.current?.focus({ preventScroll: true })
 	}, [])
+
+	useLayoutEffect(() => {
+		const sheet = sheetRef.current
+		const heading = headingRef.current
+		const rows = rowsRef.current
+		if (!sheet || !heading || !rows) return
+
+		const fillViewport = () => {
+			const usedHeight = heading.getBoundingClientRect().height + rows.getBoundingClientRect().height
+			const next = {
+				columns: Math.max(0, Math.floor((sheet.clientWidth - sheetWidth) / emptyWidth)),
+				rows: Math.max(0, Math.floor((sheet.clientHeight - usedHeight) / emptyHeight))
+			}
+			setEmpty(current => current.columns === next.columns && current.rows === next.rows ? current : next)
+		}
+		const observer = new ResizeObserver(fillViewport)
+		observer.observe(sheet)
+		observer.observe(heading)
+		observer.observe(rows)
+		fillViewport()
+		return () => observer.disconnect()
+	}, [sheetRef, sheetWidth, emptyWidth, emptyHeight])
+
+	function emptyCell(row: number, column: number) {
+		const active = activeSelection?.row === row && activeSelection.column === column
+		return (
+			<td
+				key={column}
+				className='sheet-empty-cell'
+				data-column={column}
+				data-active={active}
+				tabIndex={active ? 0 : -1}
+				onFocus={() => setSelected({ row, column })}
+				onClick={event => event.currentTarget.focus({ preventScroll: true })}
+			/>
+		)
+	}
 
 	function download() {
 		const url = URL.createObjectURL(file)
@@ -161,33 +210,35 @@ export function EstimatePreview({ estimate, onClose }: Props) {
 		}
 	}
 
-	return createPortal(
-		<dialog
-			ref={dialogRef}
+	const zoomControls = (
+		<div role='group' aria-label='Масштаб сметы' className='flex w-fit items-center rounded-xl bg-white text-slate-700 dark:bg-neutral-800 dark:text-neutral-300'>
+			<button type='button' className={zoomButtonClass} disabled={zoom <= sheetZoomMin} onClick={zoomOut} aria-label='Уменьшить масштаб' title='Уменьшить масштаб'>
+				<Minus size={16} aria-hidden='true' />
+			</button>
+			<output aria-label='Текущий масштаб' className='min-w-10 text-center text-xs tabular-nums'>{Math.round(zoom)}%</output>
+			<button type='button' className={zoomButtonClass} disabled={zoom >= sheetZoomMax} onClick={zoomIn} aria-label='Увеличить масштаб' title='Увеличить масштаб'>
+				<Plus size={16} aria-hidden='true' />
+			</button>
+		</div>
+	)
+
+	return (
+		<div
+			ref={headingContainer}
+			role='region'
+			tabIndex={-1}
 			aria-labelledby='estimate-preview-title'
-			onCancel={event => {
-				event.preventDefault()
-				onClose()
-			}}
-			className='fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden bg-slate-100 text-slate-900 open:flex dark:bg-neutral-950 dark:text-white'
+			className='flex h-full w-full flex-col overflow-hidden outline-none'
 		>
 			<Header
-				title='Смета'
+				headerClasses='w-full lg:px-7'
+				title='Сформированная смета'
 				titleId='estimate-preview-title'
 				subtitle={file.name}
 				backLabel='Назад к смете'
 				onBackClick={onClose}
-				action={
-					<div role='group' aria-label='Масштаб сметы' className='flex items-center rounded-xl bg-white text-slate-700 dark:bg-neutral-800 dark:text-neutral-300'>
-						<button type='button' className={zoomButtonClass} disabled={zoom <= sheetZoomMin} onClick={zoomOut} aria-label='Уменьшить масштаб' title='Уменьшить масштаб'>
-							<Minus size={16} aria-hidden='true' />
-						</button>
-						<output aria-label='Текущий масштаб' className='min-w-10 text-center text-xs tabular-nums'>{Math.round(zoom)}%</output>
-						<button type='button' className={zoomButtonClass} disabled={zoom >= sheetZoomMax} onClick={zoomIn} aria-label='Увеличить масштаб' title='Увеличить масштаб'>
-							<Plus size={16} aria-hidden='true' />
-						</button>
-					</div>
-				}
+				action={desktop ? zoomControls : undefined}
+				child={desktop ? undefined : <div className='flex justify-end'>{zoomControls}</div>}
 			/>
 			<div
 				ref={sheetRef}
@@ -204,25 +255,25 @@ export function EstimatePreview({ estimate, onClose }: Props) {
 					if (!event.currentTarget.hasPointerCapture(event.pointerId)) endDrag(event)
 				}}
 			>
-				<table aria-label='Лист сметы' onKeyDown={handleArrow} style={{ width: sheetWidth, fontSize: 14 * scale }}>
+				<table aria-label='Лист сметы' onKeyDown={handleArrow} style={{ width: sheetWidth + empty.columns * emptyWidth, fontSize: 14 * scale }}>
 					<colgroup>
 						<col style={{ width: rowNumberWidth * scale }} />
-						{columns.map((letter, index) => <col key={letter} style={{ width: columnWidths[index] * scale }} />)}
+						{columns.map((letter, index) => <col key={letter} style={{ width: (columnWidths[index] ?? emptyColumnWidth) * scale }} />)}
 					</colgroup>
-					<thead>
+					<thead ref={headingRef}>
 						<tr>
 							<th className='sheet-row-number' aria-label='Номер строки' />
 							{columns.map((letter, index) => (
-								<th key={letter} scope='col' data-axis={selected?.column === index + 1}>{letter}</th>
+								<th key={letter} scope='col' data-axis={activeSelection?.column === index + 1}>{letter}</th>
 							))}
 						</tr>
 					</thead>
-					<tbody>
+					<tbody ref={rowsRef}>
 						{estimate.preview.map(row => (
-							<tr key={row.number} data-row={row.number} data-framed={row.framed} style={{ height: (row.height ?? 20) * scale }}>
-								<th scope='row' className='sheet-row-number' data-axis={selected?.row === row.number}>{row.number}</th>
+							<tr key={row.number} data-row={row.number} data-framed={row.framed} style={{ height: (row.height ?? defaultRowHeight) * scale }}>
+								<th scope='row' className='sheet-row-number' data-axis={activeSelection?.row === row.number}>{row.number}</th>
 								{row.cells.map(cell => {
-									const activeCell = selected?.row === row.number && selected.column === cell.column
+									const activeCell = activeSelection?.row === row.number && activeSelection.column === cell.column
 									const CellTag = row.number === 8 ? 'th' : 'td'
 									const contractParts = row.number === 6 && cell.span === 6 ? cell.text.split(/ {2,}/) : []
 
@@ -234,7 +285,7 @@ export function EstimatePreview({ estimate, onClose }: Props) {
 											data-column={cell.column}
 											data-active={activeCell}
 											data-serif={cell.serif}
-											tabIndex={activeCell || (!selected && row.number === 8 && cell.column === 2) ? 0 : -1}
+											tabIndex={activeCell || (!activeSelection && row.number === 8 && cell.column === 2) ? 0 : -1}
 											onFocus={() => setSelected({ row: row.number, column: cell.column })}
 											onClick={event => event.currentTarget.focus({ preventScroll: true })}
 											style={{
@@ -256,8 +307,20 @@ export function EstimatePreview({ estimate, onClose }: Props) {
 										</CellTag>
 									)
 								})}
+								{extraColumns.map((_, index) => emptyCell(row.number, columnWidths.length + index + 1))}
 							</tr>
 						))}
+					</tbody>
+					<tbody>
+						{Array.from({ length: empty.rows }, (_, index) => {
+							const row = lastRow + index + 1
+							return (
+								<tr key={row} data-row={row} style={{ height: emptyHeight }}>
+									<th scope='row' className='sheet-row-number' data-axis={activeSelection?.row === row}>{row}</th>
+									{columns.map((_, column) => emptyCell(row, column + 1))}
+								</tr>
+							)
+						})}
 					</tbody>
 				</table>
 			</div>
@@ -276,7 +339,6 @@ export function EstimatePreview({ estimate, onClose }: Props) {
 					</div>
 				</div>
 			</footer>
-		</dialog>,
-		document.body
+		</div>
 	)
 }

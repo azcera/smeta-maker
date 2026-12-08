@@ -1,4 +1,4 @@
-import { Check, FileSpreadsheet, Maximize2, Minimize2, Trash } from 'lucide-react'
+import { Check, FileSpreadsheet, Trash } from 'lucide-react'
 import { useState } from 'react'
 import ClearEstimateModal from '../../../components/ClearEstimateModal'
 import { primaryActionClass } from '../../../components/ui/buttonStyles'
@@ -7,7 +7,7 @@ import { useSmetaStore } from '../../../store/smetaStore'
 interface BottomActionBarProps {
 	total: number
 	showTotal: boolean
-	allWorksCount: number
+	hasWorks: boolean
 	saving: boolean
 	onSaveClick: () => void
 }
@@ -15,7 +15,7 @@ interface BottomActionBarProps {
 export function BottomActionBar({
 	total,
 	showTotal,
-	allWorksCount,
+	hasWorks,
 	saving,
 	onSaveClick
 }: BottomActionBarProps) {
@@ -25,18 +25,12 @@ export function BottomActionBar({
 		importedTable,
 		isTransportCost,
 		isTrashCost,
-		viewType,
-		setViewType,
 		isReorder,
-		setIsReorder,
-		setIsSolidView,
-		isSolidView
+		setIsReorder
 	} = useSmetaStore()
 	const canClear = places.length > 0 || importedTable || isTransportCost || isTrashCost
 	const formattedTotal = `${total.toLocaleString('ru-RU')} ₽`
 	const saveLabel = isReorder ? 'Сохранить изменения' : saving ? 'Создание…' : 'Сформировать смету'
-	const viewLabel = isSolidView ? 'Расширить' : 'Сжать'
-	const ViewIcon = isSolidView ? Minimize2 : Maximize2
 	const iconButtonClass = 'pointer-events-auto grid size-12 shrink-0 place-items-center rounded-xl bg-gray-300 text-slate-700 hover:bg-gray-200 disabled:opacity-40 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'
 
 	return (
@@ -47,19 +41,15 @@ export function BottomActionBar({
 					paddingBottom: 'max(env(safe-area-inset-bottom), 8px)'
 				}}
 			>
-				<button
-					type='button'
-					title={formattedTotal}
+				<div
 					aria-hidden={!showTotal}
-					tabIndex={showTotal ? 0 : -1}
-					onClick={() => setViewType(viewType === 'QUANTITY' ? 'TOTAL' : 'QUANTITY')}
-					className={`absolute bottom-full left-1/2 mb-1 flex min-h-12 max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-2xl bg-slate-200 px-3 text-sm whitespace-nowrap text-slate-700 dark:bg-neutral-800 dark:text-neutral-200 motion-safe:transition-[opacity,translate] motion-safe:duration-180 motion-safe:ease-out ${
-						showTotal ? 'pointer-events-auto translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
+					className={`absolute bottom-full left-1/2 mb-3 flex min-h-12 max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-2xl bg-slate-200 px-3 text-sm whitespace-nowrap text-slate-700 dark:bg-neutral-800 dark:text-neutral-200 motion-safe:transition-[opacity,translate] motion-safe:duration-180 motion-safe:ease-out ${
+						showTotal ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
 					}`}
 				>
 					<span>Итого</span>
 					<span className='truncate font-semibold text-slate-900 dark:text-white'>{formattedTotal}</span>
-				</button>
+				</div>
 
 				<div className='flex w-full items-center gap-1.5 min-[360px]:gap-2'>
 					{!isReorder && (
@@ -77,26 +67,15 @@ export function BottomActionBar({
 					<button
 						type='button'
 						aria-label={saveLabel}
-						id={isReorder ? 'saveReorder' : ''}
+						id={isReorder ? 'saveReorder' : 'generate-estimate'}
 						onClick={isReorder ? () => setIsReorder(false) : onSaveClick}
-						disabled={!isReorder && (saving || allWorksCount === 0)}
+						disabled={!isReorder && (saving || !hasWorks)}
 						className={`pointer-events-auto flex-1 ${primaryActionClass}`}
 					>
 						{isReorder ? <Check size={22} aria-hidden='true' /> : <FileSpreadsheet size={22} aria-hidden='true' />}
 						{saveLabel}
 					</button>
 
-					{!isReorder && (
-						<button
-							type='button'
-							aria-label={viewLabel}
-							title={viewLabel}
-							className={iconButtonClass}
-							onClick={() => setIsSolidView(!isSolidView)}
-						>
-							<ViewIcon size={22} aria-hidden='true' />
-						</button>
-					)}
 				</div>
 			</div>
 			{isClearModalOpen && (

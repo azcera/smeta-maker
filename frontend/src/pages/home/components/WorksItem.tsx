@@ -12,6 +12,7 @@ interface Props {
 	work: Work
 	id?: string
 	isOverlay?: boolean
+	showActions?: boolean
 	swipeOpen?: boolean
 	onSwipeOpenChange?: (open: boolean) => void
 }
@@ -22,12 +23,13 @@ export default function WorkItem({
 	place,
 	work,
 	isOverlay = false,
+	showActions = false,
 	id,
 	swipeOpen = false,
 	onSwipeOpenChange
 }: Props) {
 	const projectPath = useProjectPath()
-	const { removeWork, viewType, isReorder, setIsReorder, isSolidView, showTour } =
+	const { removeWork, isReorder: reorderMode, setIsReorder, showTour } =
 		useSmetaStore()
 	const swipeStrip = useRef<HTMLDivElement>(null)
 	const swipeStart = useRef<{ pointerId: number; x: number; y: number; tracking: boolean } | null>(null)
@@ -35,7 +37,9 @@ export default function WorkItem({
 	const deleteStarted = useRef(false)
 	const ignoreSwipeClick = useRef(false)
 	const swipeFrame = useRef(0)
-	const canSwipe = !isOverlay && !isReorder && !showTour && Boolean(onSwipeOpenChange)
+	const isReorder = reorderMode && !showActions
+	const canSwipe = !isOverlay && !isReorder && !showTour && !showActions && Boolean(onSwipeOpenChange)
+	const canReorder = !isOverlay && (isReorder || showActions)
 
 	const {
 		attributes,
@@ -45,11 +49,10 @@ export default function WorkItem({
 		isDragging
 	} = useDraggable({
 		id: isOverlay ? `overlay:${work.id}` : work.id,
-		disabled: !isReorder || isOverlay,
+		disabled: !canReorder,
 		data: { placeId: place.id, workId: work.id }
 	})
 
-	const showTotal = viewType === 'TOTAL'
 	const amount = (work.quantity * work.price).toLocaleString('ru-RU')
 	const price = work.price.toLocaleString('ru-RU')
 
@@ -159,7 +162,7 @@ export default function WorkItem({
 			e.stopPropagation()
 		} else if (isReorder) {
 			e.preventDefault()
-		} else if (swipeOpen) {
+		} else if (canSwipe && swipeOpen) {
 			e.preventDefault()
 			onSwipeOpenChange?.(false)
 		} else if (e.detail > 0 && selection && !selection.isCollapsed && selection.containsNode(e.currentTarget, true)) {
@@ -169,7 +172,7 @@ export default function WorkItem({
 
 	const workIndex = place.works.indexOf(work) + 1
 	const copyable = isReorder || showTour ? undefined : 'select-text'
-	const rowClass = `flex min-w-0 flex-1 items-center gap-3 ${isSolidView ? 'min-h-12 py-2' : 'min-h-14 py-2.5'}`
+	const rowClass = 'flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5'
 	const body = (
 		<>
 			<div className='min-w-0 flex-1'>
@@ -177,21 +180,13 @@ export default function WorkItem({
 					<span className='font-normal tabular-nums text-slate-600 select-none dark:text-neutral-400'>{workIndex}.{'\u00a0'}</span>
 					<span className={copyable}>{work.name}</span>
 				</p>
-				{!isSolidView && (
-					<p className='mt-1 wrap-anywhere text-xs tabular-nums text-slate-600 dark:text-neutral-400'>
-						<span className={copyable}>{work.quantity.toLocaleString('ru-RU')} {work.unit}</span>
-						{showTotal ? (
-							<><span className='select-none'> × </span><span className={copyable}>{price} ₽</span></>
-						) : <span className='select-none'> · Всего {amount} ₽</span>}
-					</p>
-				)}
-			</div>
-			{!isSolidView && (
-				<p className='max-w-[45%] shrink-0 wrap-anywhere text-right text-sm font-semibold tabular-nums'>
-					<span className={showTotal ? undefined : copyable}>{showTotal ? amount : price} ₽</span>
-					{!showTotal && <span className='block text-xs font-normal text-slate-600 dark:text-neutral-400'>за ед.</span>}
+				<p className='mt-1 wrap-anywhere text-xs tabular-nums text-slate-600 dark:text-neutral-400'>
+					<span className={copyable}>{work.quantity.toLocaleString('ru-RU')} {work.unit}</span>
+					<span className='select-none'> × </span>
+					<span className={copyable}>{price} ₽</span>
 				</p>
-			)}
+			</div>
+			<p className='max-w-[45%] shrink-0 wrap-anywhere text-right text-sm font-semibold tabular-nums'>{amount} ₽</p>
 		</>
 	)
 
@@ -205,11 +200,11 @@ export default function WorkItem({
 		>
 			<div
 				ref={swipeStrip}
-				className={`relative flex items-center gap-2 ${isOverlay ? 'cursor-grabbing rounded-xl bg-white px-3 shadow-xl dark:bg-neutral-900' : ''} ${canSwipe ? 'overflow-hidden' : ''}`}
+				className={`relative flex items-center gap-2 ${isOverlay ? 'cursor-grabbing rounded-xl bg-white px-3 shadow-xl dark:bg-neutral-900' : ''} ${isReorder && !isDragging && !isOverlay ? 'animate-wiggle' : ''} ${canSwipe ? 'overflow-hidden' : ''}`}
 			>
 				{isOverlay ? <div className={rowClass}>{body}</div> : (
 					<Link
-						{...(!isReorder && longPressEvents)}
+						{...(!isReorder && !showActions && longPressEvents)}
 						to={`${projectPath}/works/${place.id}/${work.id}`}
 						data-work-link=''
 						data-open={swipeOpen && canSwipe ? '' : undefined}
@@ -232,7 +227,7 @@ export default function WorkItem({
 							if (event.key === 'ArrowLeft' || event.key === 'Delete') {
 								event.preventDefault()
 								onSwipeOpenChange?.(true)
-							} else if (event.key === 'Escape' || event.key === 'ArrowRight') {
+							} else if (event.key === 'ArrowRight') {
 								onSwipeOpenChange?.(false)
 							}
 						}}
@@ -259,28 +254,34 @@ export default function WorkItem({
 						onPointerMove={cancelMovedDeletePress}
 						onPointerUp={finishDeletePress}
 						onPointerCancel={() => { deletePress.current = null }}
-						onKeyDown={event => {
-							if (event.key === 'Escape') {
-								onSwipeOpenChange?.(false)
-								swipeStrip.current?.querySelector('a')?.focus()
-							}
-						}}
-						className='absolute top-0 right-0 bottom-0 my-auto flex h-12 w-25 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-2 text-sm font-semibold text-white hover:bg-red-800'
+						className='work-swipe-delete absolute top-0 right-0 bottom-0 my-auto flex h-12 w-25 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-2 text-sm font-semibold text-white hover:bg-red-800'
 					>
 						<Trash2 size={20} aria-hidden='true' />
 						Удалить
 					</button>
 				)}
-				{isReorder && !isOverlay && (
+				{showActions && !isOverlay && (
+					<button
+						type='button'
+						aria-label='Удалить работу'
+						title='Удалить работу'
+						onClick={deleteWork}
+						className='grid size-12 shrink-0 place-items-center rounded-xl text-red-700 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-950'
+					>
+						<Trash2 size={20} aria-hidden='true' />
+					</button>
+				)}
+				{canReorder && (
 					<button
 						ref={setActivatorNodeRef}
 						type='button'
-						aria-label='Изменить порядок'
 						{...attributes}
 						{...listeners}
-						className='grid size-12 shrink-0 touch-none place-items-center rounded-xl bg-slate-200 hover:bg-slate-300 [-webkit-touch-callout:none] dark:bg-neutral-800 dark:hover:bg-neutral-700'
+						aria-label='Изменить порядок'
+						title='Изменить порядок'
+						className='grid size-12 shrink-0 cursor-grab touch-none place-items-center rounded-xl bg-slate-200 hover:bg-slate-300 [-webkit-touch-callout:none] dark:bg-neutral-800 dark:hover:bg-neutral-700'
 					>
-						<Menu size={22} aria-hidden='true' className='animate-wiggle motion-reduce:animate-none!' />
+						<Menu size={22} aria-hidden='true' />
 					</button>
 				)}
 			</div>

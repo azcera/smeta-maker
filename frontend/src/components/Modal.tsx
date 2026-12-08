@@ -1,10 +1,14 @@
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useSmetaStore } from '../store/smetaStore'
+import { useEscape } from '../utils/hooks/useEscape'
 
 type ButtonType = {
 	title: string
-	onClick: () => void
+	onClick?: () => void
+	form?: string
+	disabled?: boolean
+	destructive?: boolean
 }
 
 interface Props {
@@ -26,6 +30,7 @@ export default function Modal({
 	buttons
 }: Props) {
 	const { isDark } = useSmetaStore()
+	useEscape(buttons.grey?.onClick ?? onClose, isOpen, 'dialog')
 
 	if (!isOpen) return null
 
@@ -39,6 +44,9 @@ export default function Modal({
 
 			{/* Модалка */}
 			<div
+				role='dialog'
+				aria-modal='true'
+				aria-label={title}
 				className={`relative w-full max-w-sm rounded-2xl p-6 shadow-xl ${
 					isDark ? 'bg-neutral-900' : 'bg-white'
 				}`}
@@ -58,13 +66,13 @@ export default function Modal({
 				</div>
 
 				<div>
-					<p
+					<div
 						className={`block text-sm mb-5 ${
 							isDark ? 'text-neutral-400' : 'text-slate-600'
 						}`}
 					>
 						{description}
-					</p>
+					</div>
 				</div>
 
 				<div className='flex gap-3 pt-1'>
@@ -84,9 +92,11 @@ export default function Modal({
 
 					<button
 						id='blueModalButton'
-						type='button'
+						type={buttons.blue.form ? 'submit' : 'button'}
+						form={buttons.blue.form}
+						disabled={buttons.blue.disabled}
 						onClick={buttons.blue.onClick}
-						className='flex-1 min-h-12 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+						className={`flex-1 min-h-12 rounded-xl text-sm font-medium text-white cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${buttons.blue.destructive ? 'bg-red-700 hover:bg-red-800' : 'bg-blue-600 hover:bg-blue-700'}`}
 					>
 						{buttons.blue.title}
 					</button>

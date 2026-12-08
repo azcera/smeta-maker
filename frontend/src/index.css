@@ -60,6 +60,11 @@ html.dark {
 	color-scheme: dark;
 }
 
+::view-transition-group(root) {
+	animation-duration: 220ms;
+	animation-timing-function: ease-in-out;
+}
+
 html,
 body,
 :root {
@@ -83,6 +88,10 @@ body,
 	min-height: 0;
 }
 
+.workspace-content .workspace-page {
+	max-width: none;
+}
+
 @media (any-pointer: coarse) {
 	.no-touch-selection,
 	.no-touch-selection * {
@@ -101,7 +110,20 @@ body,
 	transform: translateX(var(--swipe-x, var(--swipe-open-x)));
 }
 
+.work-swipe-delete {
+	visibility: hidden;
+}
+
+.work-swipe-row:is([data-open], [data-swiping]) ~ .work-swipe-delete {
+	visibility: visible;
+	transition-delay: 0ms;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+	.work-swipe-delete {
+		transition: visibility 0s 160ms;
+	}
+
 	.work-swipe-row:not([data-swiping]) {
 		transition: transform 160ms ease-out;
 	}
@@ -113,15 +135,17 @@ body,
 		transform: rotate(0deg);
 	}
 	25% {
-		transform: rotate(0.5deg);
+		transform: rotate(var(--work-wiggle-angle, 0.75deg));
 	}
 	75% {
-		transform: rotate(-0.5deg);
+		transform: rotate(calc(-1 * var(--work-wiggle-angle, 0.75deg)));
 	}
 }
 
-.animate-wiggle {
-	animation: wiggle 0.35s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+	.animate-wiggle {
+		animation: wiggle 0.35s ease-in-out infinite;
+	}
 }
 
 .sticky-header {

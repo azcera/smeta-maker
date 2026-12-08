@@ -1,77 +1,19 @@
-import { create } from 'zustand'
+import { useAuth } from '../../api/authApi'
 import { nanoid } from 'nanoid'
 import { askAi, buildDraft, readEstimate } from './aiDraft'
-import type { AiReply, AiRequest, DraftStep, Estimate, RateChoice, RoomPlan } from './aiDraft'
+import type { AiRequest, DraftStep, RateChoice } from './aiDraft'
+import { createChatHistory } from './chatHistory'
+import type { SavedChat } from './chatHistory'
 import { trainingProjectId, useSmetaStore } from '../../store/smetaStore'
 
-type Message = AiRequest['history'][number] & { openEstimate?: boolean; catalog?: AiReply['catalog']; clarification?: AiReply['clarification'] }
-type Pending = { base: Estimate; operations: DraftStep[]; choices: Record<number, RateChoice> }
-type Chat = {
-	messages: Message[]
-	plans: RoomPlan[]
-	pending: Pending | null
-	text: string
-	busy: boolean
-	error: string
-}
-
-const emptyChat: Chat = { messages: [], plans: [], pending: null, text: '', busy: false, error: '' }
 const staleDraftMessage = 'Смета изменилась после создания черновика. Отклоните черновик, чтобы продолжить работу с обновлённой сметой.'
-export const useAiChat = create<Chat>(() => emptyChat)
-const minutes = Number(import.meta.env.VITE_AI_CHAT_TTL_MINUTES)
-const ttl = Number.isFinite(minutes) && minutes > 0 ? Math.min(minutes * 60_000, 2_147_483_647) : 86_400_000
-let expiry: ReturnType<typeof setTimeout> | undefined
-let expiresAt = 0
-let active: AbortController | undefined
-
-export function resetChat() {
-	clearTimeout(expiry)
-	active?.abort()
-	active = undefined
-	expiresAt = 0
-	useAiChat.setState(emptyChat)
-}
-
-useSmetaStore.subscribe((state, previous) => {
-	if (state.activeProjectId !== previous.activeProjectId) resetChat()
-})
-
-export function touchChat() {
-	if (expiresAt && Date.now() >= expiresAt) resetChat()
-	clearTimeout(expiry)
-	expiresAt = Date.now() + ttl
-	expiry = setTimeout(resetChat, ttl)
-}
-
-export function setChatText(text: string) {
-	touchChat()
-	useAiChat.setState({ text })
-}
-
-export function chooseRate(index: number, choice: RateChoice) {
-	touchChat()
-	const { pending, busy } = useAiChat.getState()
-	if (!pending || busy) return
-	const choices = { ...pending.choices, [index]: choice }
-	try {
-		buildDraft(pending.base, pending.operations, choices)
-		useAiChat.setState({ pending: { ...pending, choices }, error: '' })
-	} catch (error) {
-		useAiChat.setState({ error: error instanceof Error ? error.message : 'Не удалось изменить расценку.' })
-	}
-}
-
-export function discardDraft() {
-	touchChat()
-	useAiChat.setState({ pending: null, error: '' })
-}
 
 const normalizeProjectName = (text: string) =>
 	text.normalize('NFC').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
-function readReferenceEstimates(message: string): NonNullable<AiRequest['referenceEstimates']> {
-	const { projects, activeProjectId } = useSmetaStore.getState()
-	if (activeProjectId === trainingProjectId) return []
+function readReferenceEstimates(message: string, projectId: string | undefined): NonNullable<AiRequest['referenceEstimates']> {
+	const { projects } = useSmetaStore.getState()
+	if (projectId === trainingProjectId) return []
 	const query = ` ${normalizeProjectName(message)} `
 	const mentions = Object.values(projects).flatMap(project => {
 		if (project.id === trainingProjectId) return []
@@ -85,7 +27,7 @@ function readReferenceEstimates(message: string): NonNullable<AiRequest['referen
 		other.start <= mention.start && other.end >= mention.end
 		&& (other.start < mention.start || other.end > mention.end)
 	)).map(({ project }) => project))
-	return [...matched].filter(({ id }) => id !== activeProjectId).map(project => {
+	return [...matched].filter(({ id }) => id !== projectId).map(project => {
 		const { objectName, places, transportCost, trashCost, isTransportCost, isTrashCost } = project.data
 		return {
 			objectName, transportCost, trashCost, isTransportCost, isTrashCost,
@@ -96,83 +38,159 @@ function readReferenceEstimates(message: string): NonNullable<AiRequest['referen
 	})
 }
 
-export async function sendChatMessage(answer?: string) {
-	touchChat()
-	const { busy, messages, plans, text, pending } = useAiChat.getState()
-	const message = (answer ?? text).trim()
-	if (!message || busy) return
-	const base = readEstimate()
-	if (pending && JSON.stringify(base) !== JSON.stringify(pending.base)) {
-		useAiChat.setState({ error: staleDraftMessage })
-		return
-	}
-	const controller = new AbortController()
-	active = controller
-	const next: Message[] = [...messages.slice(-58), { role: 'user', content: message }]
-	useAiChat.setState({ messages: next, text: answer ? text : '', busy: true, error: '' })
-	try {
-		const referenceEstimates = readReferenceEstimates(message)
-		const draft = pending && buildDraft(pending.base, pending.operations, pending.choices)
-		const result = await askAi({
-			message,
-			history: messages.slice(-12).map(({ role, content }) => ({ role, content })),
-			plans: plans.map(({ name, width, length, height, openings }) => ({ name, width, length, height, openings })),
-			estimate: draft ? draft.estimate : base,
-			draftContext: draft ? { unpricedWorkIds: [...draft.unpricedWorkIds] } : undefined,
-			referenceEstimates: referenceEstimates.length ? referenceEstimates : undefined
-		}, controller.signal)
-		if (active !== controller) return
-		let nextPending = result.discardDraft ? null : pending
-		if (!result.discardDraft && result.operations.length) {
-			const operations = result.operations.map((operation, index): DraftStep => ({
-				...operation,
-				startsBatch: index === 0,
-				draftId: operation.type === 'addPlace' || operation.type === 'addWork' ? nanoid() : undefined
-			}))
-			nextPending = {
-				base: pending?.base ?? base,
-				operations: [...(pending?.operations ?? []), ...operations],
-				choices: pending?.choices ?? {}
-			}
-			buildDraft(nextPending.base, nextPending.operations, nextPending.choices)
+function createChatSession(projectId?: string) {
+	let active: { controller: AbortController; messages: SavedChat['messages']; retryText: string } | undefined
+	const { useAiChat, saveChat, openChat, startNewChat, disposeChat } = createChatHistory(useAuth.getState().account?.id, projectId, () => {
+		active?.controller.abort()
+		active = undefined
+	})
+
+	function updateChat(update: Partial<ReturnType<typeof useAiChat.getState>>) {
+		useAiChat.setState(update)
+		const { messages, plans, pending, text, busy } = useAiChat.getState()
+		if (busy && active) {
+			// A reload or a chat switch makes the unfinished request available to retry.
+			saveChat({ messages: active.messages, plans, pending, text: text || active.retryText })
+		} else {
+			saveChat({ messages, plans, pending, text })
 		}
-		useAiChat.setState({
-			messages: [...next, { role: 'assistant', content: result.message, catalog: result.catalog, clarification: result.clarification }],
-			plans: result.plans,
-			pending: nextPending,
-			busy: false
-		})
-	} catch (error) {
-		if (active !== controller) return
-		useAiChat.setState({ messages, text: useAiChat.getState().text || (answer ? '' : message), busy: false, error: error instanceof Error ? error.message : 'Не удалось отправить запрос.' })
-	} finally {
-		if (active === controller) active = undefined
 	}
+
+	function setChatText(text: string) {
+		updateChat({ text })
+	}
+
+	function chooseRate(index: number, choice: RateChoice) {
+		const { pending, busy } = useAiChat.getState()
+		if (!pending || busy) return
+		const choices = { ...pending.choices, [index]: choice }
+		try {
+			buildDraft(pending.base, pending.operations, choices)
+			updateChat({ pending: { ...pending, choices }, error: '' })
+		} catch (error) {
+			useAiChat.setState({ error: error instanceof Error ? error.message : 'Не удалось изменить расценку.' })
+		}
+	}
+
+	function discardDraft() {
+		updateChat({ pending: null, error: '' })
+	}
+
+	async function sendChatMessage(answer?: string) {
+		const { busy, messages, plans, text, pending } = useAiChat.getState()
+		const message = (answer ?? text).trim()
+		if (!message || busy) return
+		const base = readEstimate(projectId)
+		if (pending && JSON.stringify(base) !== JSON.stringify(pending.base)) {
+			useAiChat.setState({ error: staleDraftMessage })
+			return
+		}
+		const controller = new AbortController()
+		const request = { controller, messages, retryText: answer ? '' : message }
+		active = request
+		const next: SavedChat['messages'] = [...messages, { role: 'user', content: message }]
+		updateChat({ messages: next, text: answer ? text : '', busy: true, error: '' })
+		try {
+			const referenceEstimates = readReferenceEstimates(message, projectId)
+			const draft = pending && buildDraft(pending.base, pending.operations, pending.choices)
+			const result = await askAi({
+				newProject: projectId ? undefined : true,
+				message,
+				history: messages.slice(-12).map(({ role, content }) => ({ role, content })),
+				plans: plans.map(({ name, width, length, height, openings }) => ({ name, width, length, height, openings })),
+				estimate: draft ? draft.estimate : base,
+				draftContext: draft ? { unpricedWorkIds: [...draft.unpricedWorkIds] } : undefined,
+				referenceEstimates: referenceEstimates.length ? referenceEstimates : undefined
+			}, controller.signal)
+			if (active !== request) return
+			let nextPending = result.discardDraft ? null : pending
+			if (!result.discardDraft && result.operations.length) {
+				const operations = result.operations.map((operation, index): DraftStep => ({
+					...operation,
+					startsBatch: index === 0,
+					draftId: operation.type === 'addPlace' || operation.type === 'addWork' ? nanoid() : undefined
+				}))
+				nextPending = {
+					base: pending?.base ?? base,
+					operations: [...(pending?.operations ?? []), ...operations],
+					choices: pending?.choices ?? {}
+				}
+				buildDraft(nextPending.base, nextPending.operations, nextPending.choices)
+			}
+			updateChat({
+				messages: [...next, { role: 'assistant', content: result.message, catalog: result.catalog, clarification: result.clarification }],
+				plans: result.plans,
+				pending: nextPending,
+				busy: false
+			})
+		} catch (error) {
+			if (active !== request) return
+			updateChat({ messages, text: useAiChat.getState().text || request.retryText, busy: false, error: error instanceof Error ? error.message : 'Не удалось отправить запрос.' })
+		} finally {
+			if (active === request) active = undefined
+		}
+	}
+
+	function applyDraft() {
+		const { pending, messages, busy } = useAiChat.getState()
+		if (!pending || busy) return
+		if (JSON.stringify(readEstimate(projectId)) !== JSON.stringify(pending.base)) {
+			useAiChat.setState({ error: staleDraftMessage })
+			return
+		}
+		try {
+			const draft = buildDraft(pending.base, pending.operations, pending.choices)
+			if (draft.unresolved || !draft.changes.length) return
+			const { activeProjectId, createProject, updateProject, collapsedIds, setCollapsedIds } = useSmetaStore.getState()
+			let targetId = projectId
+			if (!projectId) {
+				targetId = createProject(draft.estimate.objectName.trim() || 'Новый проект', draft.estimate)
+			} else {
+				if (activeProjectId !== projectId) return
+				updateProject({ ...draft.estimate, importedTable: null })
+				setCollapsedIds(collapsedIds.filter(id => draft.estimate.places.some(place => place.id === id)))
+			}
+			updateChat({
+				pending: null,
+				error: '',
+				messages: [...messages, {
+					role: 'assistant',
+					content: projectId ? 'Изменения применены к текущей смете.' : 'Проект создан.',
+					projectId: targetId
+				}]
+			})
+		} catch (error) {
+			useAiChat.setState({ error: error instanceof Error ? error.message : 'Не удалось применить черновик.' })
+		}
+	}
+	return { useAiChat, startNewChat, openChat, disposeChat, setChatText, chooseRate, discardDraft, sendChatMessage, applyDraft }
 }
 
-export function applyDraft() {
-	touchChat()
-	const { pending, messages, busy } = useAiChat.getState()
-	if (!pending || busy) return
-	if (JSON.stringify(readEstimate()) !== JSON.stringify(pending.base)) {
-		useAiChat.setState({ error: staleDraftMessage })
-		return
+let standaloneChat: ReturnType<typeof createChatSession> | undefined
+let projectChat: { id: string; session: ReturnType<typeof createChatSession> } | undefined
+
+function resetProjectChat() {
+	projectChat?.session.disposeChat()
+	projectChat = undefined
+}
+
+useSmetaStore.subscribe((state, previous) => {
+	if (state.activeProjectId !== previous.activeProjectId) resetProjectChat()
+})
+
+useAuth.subscribe((state, previous) => {
+	if (state.account?.id !== previous.account?.id) {
+		resetProjectChat()
+		standaloneChat?.disposeChat()
+		standaloneChat = undefined
 	}
-	try {
-		const draft = buildDraft(pending.base, pending.operations, pending.choices)
-		if (draft.unresolved || !draft.changes.length) return
-		const { updateProject, collapsedIds, setCollapsedIds } = useSmetaStore.getState()
-		updateProject({
-			...draft.estimate,
-			importedTable: null
-		})
-		setCollapsedIds(collapsedIds.filter(id => draft.estimate.places.some(place => place.id === id)))
-		useAiChat.setState({
-			pending: null,
-			error: '',
-			messages: [...messages.slice(-59), { role: 'assistant', content: 'Изменения применены к текущей смете.', openEstimate: true }]
-		})
-	} catch (error) {
-		useAiChat.setState({ error: error instanceof Error ? error.message : 'Не удалось применить черновик.' })
+})
+
+export function getChatSession(projectId?: string) {
+	if (!projectId) return standaloneChat ??= createChatSession()
+	if (projectChat?.id !== projectId) {
+		resetProjectChat()
+		projectChat = { id: projectId, session: createChatSession(projectId) }
 	}
+	return projectChat.session
 }

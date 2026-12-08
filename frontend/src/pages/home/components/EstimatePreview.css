@@ -30,11 +30,11 @@
 	white-space: pre-wrap;
 }
 
-.estimate-preview-sheet [data-framed='true'] [data-column] {
+.estimate-preview-sheet [data-framed='true'] [data-column]:not(.sheet-empty-cell) {
 	border-color: #1b1b1b;
 }
 
-.estimate-preview-sheet [data-row='8'] [data-column] {
+.estimate-preview-sheet [data-row='8'] [data-column]:not(.sheet-empty-cell) {
 	border-top: 1px solid #1b1b1b;
 }
 

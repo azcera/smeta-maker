@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { useSmetaStore } from '../../store/smetaStore'
+import { useEscape } from '../../utils/hooks/useEscape'
 
 interface Props {
 	onBackClick: () => void
@@ -28,6 +29,7 @@ export function Header({
 	action
 }: Props) {
 	const { isDark } = useSmetaStore()
+	useEscape(onBackClick)
 
 	return (
 		<header
@@ -41,7 +43,7 @@ export function Header({
 			}}
 		>
 			{/* центрируем контент хедера как на страницах */}
-			<div className='max-w-md mx-auto w-full space-y-4'>
+			<div className='mx-auto w-full space-y-4'>
 				<div className='flex items-center gap-3'>
 					<button
 						type='button'

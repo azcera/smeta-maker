@@ -40,11 +40,23 @@ test('successive AI replies edit the pending estimate and keep its work and chos
 			}
 		}]
 	})
-	const app = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
-	t.after(app.resetChat)
+	const bundleUrl = `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`
+	const entries = new Map()
+	const localStorage = {
+		get length() { return entries.size },
+		key: index => [...entries.keys()][index] ?? null,
+		getItem: key => entries.get(key) ?? null,
+		setItem: (key, value) => entries.set(key, value),
+		removeItem: key => entries.delete(key)
+	}
+	globalThis.window = { localStorage }
+	t.after(() => { delete globalThis.window })
+	const app = await import(bundleUrl)
 	app.useAuth.setState({ account: { id: 'test' } })
 	const project = app.useSmetaStore.getState()
-	project.openProject(project.createProject('Проверка черновика'))
+	const projectId = project.createProject('Проверка черновика')
+	project.openProject(projectId)
+	let session = app.getChatSession(projectId)
 	const requests = []
 	const modelContexts = []
 	const replies = []
@@ -59,9 +71,9 @@ test('successive AI replies edit the pending estimate and keep its work and chos
 	})
 	async function send(message, operations) {
 		replies.push({ operations })
-		app.setChatText(message)
-		await app.sendChatMessage()
-		return app.useAiChat.getState()
+		session.setChatText(message)
+		await session.sendChatMessage()
+		return session.useAiChat.getState()
 	}
 
 	const first = await send([
@@ -96,18 +108,27 @@ test('successive AI replies edit the pending estimate and keep its work and chos
 		{ type: 'addWork', placeId: initialPlaces[0].id, name: 'Монтаж плинтуса', unit: 'пог. м', quantity: 5.5, catalogId: 2 },
 		{ type: 'addWork', placeId: initialPlaces[1].id, name: 'Монтаж плинтуса', unit: 'пог. м', quantity: 6 }
 	] })
-	app.setChatText('Сохранить текст в поле ввода')
-	await app.sendChatMessage(clarification.options[0])
-	const confirmed = app.useAiChat.getState()
+	session.setChatText('Сохранить текст в поле ввода')
+	await session.sendChatMessage(clarification.options[0])
+	const confirmed = session.useAiChat.getState()
 	assert.equal(confirmed.error, '')
 	assert.equal(confirmed.text, 'Сохранить текст в поле ввода')
 	assert.equal(confirmed.messages.at(-1).clarification, undefined)
 	assert.equal(requests[1].message, clarification.options[0])
 	assert.equal(confirmed.pending.operations[5].suggestedRate, undefined)
 	assert.deepEqual(confirmed.pending.operations[5].rates.map(rate => rate.id), [1])
-	app.chooseRate(5, { value: 'manual', manualPrice: '200' })
-	app.chooseRate(6, { value: '1' })
-	const pending = app.useAiChat.getState().pending
+	session.chooseRate(5, { value: 'manual', manualPrice: '200' })
+	session.chooseRate(6, { value: '1' })
+	const savedId = session.useAiChat.getState().chatId
+	const otherId = project.createProject('Другой проект')
+	project.openProject(otherId)
+	assert.deepEqual(app.getChatSession(otherId).useAiChat.getState().history, [])
+	project.openProject(projectId)
+	session = app.getChatSession(projectId)
+	assert.equal(session.useAiChat.getState().chatId, savedId)
+	assert.equal(session.useAiChat.getState().text, confirmed.text)
+	const pending = session.useAiChat.getState().pending
+	assert.deepEqual(pending.choices, { 5: { value: 'manual', manualPrice: '200' }, 6: { value: '1' } })
 	const { estimate } = app.buildDraft(pending.base, pending.operations, pending.choices)
 	const [hall, kitchen, bathroom] = estimate.places
 	assert.equal(hall.works[0].quantity, 5.5)
@@ -131,9 +152,54 @@ test('successive AI replies edit the pending estimate and keep its work and chos
 	assert.equal(next.error, '')
 	assert.deepEqual(next.pending.choices, pending.choices)
 	assert.deepEqual([...app.buildDraft(next.pending.base, next.pending.operations, next.pending.choices).rateInputs], [5, 6, 7])
-	app.applyDraft()
-	assert.equal(app.useAiChat.getState().pending, null)
+	session.applyDraft()
+	assert.equal(session.useAiChat.getState().pending, null)
 	assert.deepEqual(app.useSmetaStore.getState().places.map(place => place.works.map(({ quantity, price }) => [quantity, price])), [
 		[[12, 200]], [[6, 180]], [[1, 3000], [1, 1800], [1, 1200]]
 	])
+
+	await t.test('chat history restores a separate conversation after reload', async () => {
+		const savedMessages = JSON.parse(JSON.stringify(session.useAiChat.getState().messages))
+		session.startNewChat()
+		assert.deepEqual(session.useAiChat.getState().messages, [])
+		session.setChatText('Второй чат')
+		const secondId = session.useAiChat.getState().chatId
+
+		const reloaded = await import(bundleUrl + '#reload')
+		reloaded.useAuth.setState({ account: { id: 'another-account' } })
+		assert.deepEqual(reloaded.getChatSession(projectId).useAiChat.getState().history, [])
+		reloaded.useAuth.setState({ account: { id: 'test' } })
+		assert.deepEqual(reloaded.getChatSession().useAiChat.getState().history, [])
+		const resumed = reloaded.getChatSession(projectId)
+		assert.deepEqual(new Set(resumed.useAiChat.getState().history.map(({ id }) => id)), new Set([savedId, secondId]))
+		assert.equal(resumed.useAiChat.getState().chatId, secondId)
+		assert.equal(resumed.useAiChat.getState().text, 'Второй чат')
+		resumed.openChat(savedId)
+		assert.deepEqual(resumed.useAiChat.getState().messages, savedMessages)
+		assert.equal(resumed.useAiChat.getState().pending, null)
+		assert.equal(resumed.useAiChat.getState().busy, false)
+	})
+
+	await t.test('switching chats while a response is pending preserves the request for retry', async subtest => {
+		const standalone = app.getChatSession()
+		standalone.setChatText('Создай проект')
+		const requestChatId = standalone.useAiChat.getState().chatId
+		let resolveResponse
+		const response = new Promise(resolve => { resolveResponse = resolve })
+		let signal
+		subtest.mock.method(globalThis, 'fetch', (_url, init) => {
+			signal = init.signal
+			return response
+		})
+		const request = standalone.sendChatMessage()
+		standalone.startNewChat()
+		assert.equal(signal.aborted, true)
+		assert.deepEqual(standalone.useAiChat.getState().messages, [])
+		resolveResponse(Response.json({ message: 'Запоздалый ответ', plans: [], operations: [] }))
+		await request
+		standalone.openChat(requestChatId)
+		assert.equal(standalone.useAiChat.getState().text, 'Создай проект')
+		assert.deepEqual(standalone.useAiChat.getState().messages, [])
+		assert.equal(standalone.useAiChat.getState().busy, false)
+	})
 })

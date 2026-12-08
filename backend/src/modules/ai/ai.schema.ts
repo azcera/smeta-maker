@@ -100,6 +100,7 @@ const referenceEstimate = settings.required().extend({
 })
 
 export const requestSchema = z.strictObject({
+	newProject: z.boolean().optional(),
 	message: z.string().trim().min(1).max(4000),
 	history: z.array(z.strictObject({
 		role: z.enum(['user', 'assistant']),

@@ -1,4 +1,5 @@
 import { useSmetaStore } from '../../store/smetaStore'
+import { useEscape } from '../../utils/hooks/useEscape'
 
 interface Props {
 	title: string
@@ -10,6 +11,7 @@ export function ErrorPage({ title, desc }: Props) {
 	const handleGoHome = () => {
 		window.location.href = '/'
 	}
+	useEscape(handleGoHome, window.location.pathname !== '/')
 	return (
 		<div
 			className={`fixed inset-0 flex flex-col items-center justify-center transition-colors ${

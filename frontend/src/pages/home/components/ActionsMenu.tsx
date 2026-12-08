@@ -1,5 +1,6 @@
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useEscape } from '../../../utils/hooks/useEscape'
 
 interface ActionsMenuProps {
 	label: string
@@ -11,22 +12,19 @@ export function ActionsMenu({ label, opensUp, actions }: ActionsMenuProps) {
 	const [open, setOpen] = useState(false)
 	const container = useRef<HTMLDivElement>(null)
 	const trigger = useRef<HTMLButtonElement>(null)
+	useEscape(() => {
+		setOpen(false)
+		trigger.current?.focus()
+	}, open, 'popup')
 
 	useEffect(() => {
 		if (!open) return
 		const closeOutside = (event: PointerEvent) => {
 			if (event.target instanceof Node && !container.current?.contains(event.target)) setOpen(false)
 		}
-		const closeOnEscape = (event: KeyboardEvent) => {
-			if (event.key !== 'Escape') return
-			setOpen(false)
-			trigger.current?.focus()
-		}
 		document.addEventListener('pointerdown', closeOutside)
-		document.addEventListener('keydown', closeOnEscape)
 		return () => {
 			document.removeEventListener('pointerdown', closeOutside)
-			document.removeEventListener('keydown', closeOnEscape)
 		}
 	}, [open])
 

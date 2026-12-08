@@ -48,11 +48,17 @@ export function useEstimateSheetZoom() {
 		let pinch: { distance: number; zoom: number } | null = null
 
 		const handleWheel = (event: WheelEvent) => {
-			if (event.deltaY === 0) return
+			if ((!event.ctrlKey && !event.shiftKey) || !event.cancelable) return
+			const mode = event.deltaMode
 			event.preventDefault()
-			const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? sheet.clientHeight : 1
-			const delta = Math.max(-180, Math.min(180, event.deltaY * units))
-			zoomAt(zoomRef.current * Math.exp(-delta * 0.0015), event.clientX, event.clientY)
+			const pageSize = event.ctrlKey ? sheet.clientHeight : sheet.clientWidth
+			const units = mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? pageSize : 1
+			if (event.ctrlKey) {
+				const delta = Math.max(-180, Math.min(180, (event.deltaY || event.deltaX) * units))
+				zoomAt(zoomRef.current * Math.exp(-delta * 0.0015), event.clientX, event.clientY)
+			} else {
+				sheet.scrollLeft += (event.deltaX || event.deltaY) * units
+			}
 		}
 
 		function startPinch(event: TouchEvent) {

@@ -2,9 +2,12 @@ import { ChevronRight, CircleHelp, Folder, List, LogOut, Plus } from 'lucide-rea
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signOut } from '../../api/authApi'
+import { AiChatLink } from '../../components/AiChatLink'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { playTour } from '../../components/playTour'
 import { hasLegacyEstimates, moveLegacyEstimates, useSmetaStore } from '../../store/smetaStore'
+import { useEscape } from '../../utils/hooks/useEscape'
+import { ProjectLink } from './ProjectLink'
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -18,6 +21,12 @@ export default function ProjectsPage() {
 	const [pending, setPending] = useState(false)
 	const [error, setError] = useState('')
 	const sortedProjects = Object.values(projects).sort((a, b) => b.updatedAt - a.updatedAt)
+	useEscape(() => {
+		if (creating) {
+			setCreating(false)
+			setName('')
+		} else setConfirmLegacy(false)
+	}, !pending && (creating || confirmLegacy))
 
 	useEffect(() => {
 		document.title = 'Сметовик | Проекты'
@@ -37,15 +46,17 @@ export default function ProjectsPage() {
 
 	return (
 		<main
-			className='app-scroll no-scrollbar mx-auto w-full max-w-md flex-1 space-y-5 px-4'
+			id='workspace-projects'
+			className='app-scroll no-scrollbar mx-auto w-full max-w-md flex-1 space-y-5 px-4 lg:max-w-3xl'
 			style={{
 				paddingTop: 'calc(1.25rem + env(safe-area-inset-top, 0px))',
 				paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))'
 			}}
 		>
-			<header className='flex items-center justify-between gap-2'>
+			<header className='flex flex-wrap items-center justify-between gap-2'>
 				<h1 className='text-2xl font-bold'>Сметовик</h1>
 				<div className='flex shrink-0 items-center gap-1'>
+					<AiChatLink to='/ai' />
 					<button
 						type='button'
 						aria-label='Обучение'
@@ -54,18 +65,19 @@ export default function ProjectsPage() {
 						className='flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium hover:bg-slate-200 dark:hover:bg-neutral-800'
 					>
 						<CircleHelp size={22} aria-hidden='true' />
-						<span className='hidden min-[400px]:inline'>Обучение</span>
+						<span className='hidden min-[480px]:inline'>Обучение</span>
 					</button>
 					<ThemeToggle />
 					<button
 						type='button'
-						aria-label='Выйти из аккаунта'
-						title='Выйти из аккаунта'
+						aria-label='Выход'
+						title='Выход'
 						disabled={pending}
 						onClick={() => void run(signOut)}
-						className='grid size-12 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
+						className='flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium hover:bg-slate-200 dark:hover:bg-neutral-800'
 					>
 						<LogOut size={22} aria-hidden='true' />
+						<span>Выход</span>
 					</button>
 				</div>
 			</header>
@@ -99,7 +111,7 @@ export default function ProjectsPage() {
 						if (name.trim()) navigate(`/projects/${createProject(name.trim())}`)
 					}}
 				>
-					<label htmlFor='new-object-name' className='block text-sm font-medium'>Название объекта</label>
+					<label htmlFor='new-object-name' className='block text-sm font-medium'>Название проекта</label>
 					<input
 						id='new-object-name'
 						maxLength={200}
@@ -145,9 +157,9 @@ export default function ProjectsPage() {
 				<ul className='space-y-3'>
 					{sortedProjects.map(({ id, updatedAt, data }) => (
 						<li key={id}>
-							<Link
-								to={`/projects/${id}`}
-								draggable={false}
+							<ProjectLink
+								projectId={id}
+								name={data.objectName}
 								onClick={event => {
 									const pointerClick = 'pointerType' in event.nativeEvent ? Boolean(event.nativeEvent.pointerType) : event.detail > 0
 									const selection = window.getSelection()
@@ -155,7 +167,7 @@ export default function ProjectsPage() {
 										event.preventDefault()
 									}
 								}}
-								className='flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
+								className='no-touch-selection flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
 							>
 								<Folder size={22} aria-hidden='true' className='shrink-0 text-blue-600 dark:text-blue-400' />
 								<div className='min-w-0 flex-1'>
@@ -167,7 +179,7 @@ export default function ProjectsPage() {
 									</time>
 								</div>
 								<ChevronRight size={18} aria-hidden='true' className='shrink-0 text-slate-500 dark:text-neutral-400' />
-							</Link>
+							</ProjectLink>
 						</li>
 					))}
 				</ul>

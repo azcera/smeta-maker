@@ -1,26 +1,23 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { generateSmeta, type GeneratedSmeta } from '../../../api/smetaApi'
 import { useSmetaStore } from '../../../store/smetaStore'
 import type { ModalMessageType, Work } from '../../../types'
 
-export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
+export function useSmetaExport() {
 	const [saving, setSaving] = useState(false)
-	const [estimate, setEstimate] = useState<GeneratedSmeta | null>(null)
-	const {
-		objectName,
-		places,
-		includePlaceTotals,
-		isTransportCost,
-		transportCost,
-		isTrashCost,
-		trashCost
-	} = useSmetaStore()
+	const inFlight = useRef(false)
 
-	const handleSave = async () => {
+	const handleSave = async (
+		onSuccess: (estimate: GeneratedSmeta) => void,
+		onError: (msg: ModalMessageType) => void
+	) => {
+		if (inFlight.current) return
+		const { objectName, places, includePlaceTotals, isTransportCost, transportCost, isTrashCost, trashCost } =
+			useSmetaStore.getState()
 		if (!objectName.trim()) {
 			onError({
 				title: 'Ошибка',
-				description: 'Укажите название объекта в настройках'
+				description: 'Укажите название в настройках проекта'
 			})
 			return
 		}
@@ -32,6 +29,7 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 		}
 
 		try {
+			inFlight.current = true
 			setSaving(true)
 
 			const worksByPlace = new Map<string, Omit<Work, 'id' | 'fromDb'>[]>()
@@ -57,16 +55,17 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 				trashCost: isTrashCost && trashCost !== 0 ? trashCost : undefined
 			})
 
-			setEstimate(generated)
+			onSuccess(generated)
 		} catch (err) {
 			onError({
 				title: 'Ошибка',
 				description: err instanceof Error ? err.message : 'Ошибка при создании сметы'
 			})
 		} finally {
+			inFlight.current = false
 			setSaving(false)
 		}
 	}
 
-	return { handleSave, saving, estimate, closePreview: () => setEstimate(null) }
+	return { handleSave, saving }
 }

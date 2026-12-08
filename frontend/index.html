@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" class="dark">
+<html lang="ru">
 	<head>
 		<meta charset="UTF-8" />
 
@@ -37,6 +37,17 @@
 
 		<!-- PWA -->
 		<meta name="theme-color" content="#0a0a0a" />
+		<script>
+			(() => {
+				let dark = matchMedia('(prefers-color-scheme: dark)').matches
+				try {
+					const theme = localStorage.getItem('smeta-theme')
+					if (theme === 'dark' || theme === 'light') dark = theme === 'dark'
+				} catch {}
+				document.documentElement.classList.toggle('dark', dark)
+				document.querySelector('meta[name="theme-color"]').content = dark ? '#0a0a0a' : '#f1f5f9'
+			})()
+		</script>
 
 		<meta
 			name="mobile-web-app-capable"

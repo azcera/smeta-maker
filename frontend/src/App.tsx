@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { InteractiveTour } from './components/InteractiveTour'
 import { checkSession, recordActivity, useAuth } from './api/authApi'
 import Layout from './components/layout/Layout'
+import { useDesktopWorkspace } from './components/layout/workspaceMode'
 import ScrollToTop from './components/ScrollToTop'
 import { ErrorPage } from './components/ui/ErrorPage'
 import AiEstimatePage from './pages/ai-estimate/AiEstimatePage'
@@ -12,10 +12,15 @@ import ProjectRoute from './pages/projects/ProjectRoute'
 import ProjectsPage from './pages/projects/ProjectsPage'
 import RatesPage from './pages/rates/RatesPage'
 import SettingsPage from './pages/settings/SettingsPage'
-import { selectStorageAccount, syncBrowserTheme, useSmetaStore } from './store/smetaStore'
+import { selectStorageAccount, syncBrowserTheme, syncSystemTheme, systemTheme, useSmetaStore } from './store/smetaStore'
 import { useIsScreenTooSmall } from './utils/hooks/useIsScreenTooSmall'
 
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'))
+const InteractiveTour = lazy(() => import('./components/InteractiveTour'))
+
+function StartPage() {
+	return useDesktopWorkspace() ? <HomePage draft /> : <ProjectsPage />
+}
 
 function AuthenticatedApp() {
 	const { checkUpdates, showTour } = useSmetaStore()
@@ -40,7 +45,8 @@ function AuthenticatedApp() {
 			<ScrollToTop />
 			<Routes>
 				<Route element={<Layout />}>
-					<Route index element={<ProjectsPage />} />
+					<Route index element={<StartPage />} />
+					<Route path='ai' element={<AiEstimatePage />} />
 					<Route path='catalog/rates' element={<RatesPage />} />
 					<Route path='catalog/rates/category' element={<RatesPage />} />
 					<Route path='projects/:projectId' element={<ProjectRoute />}>
@@ -63,7 +69,7 @@ function AuthenticatedApp() {
 					/>
 				</Route>
 			</Routes>
-			{showTour && <InteractiveTour />}
+			{showTour && <Suspense fallback={null}><InteractiveTour /></Suspense>}
 		</BrowserRouter>
 	)
 }
@@ -84,7 +90,11 @@ function App() {
 
 	useEffect(() => {
 		window.addEventListener('storage', syncBrowserTheme)
-		return () => window.removeEventListener('storage', syncBrowserTheme)
+		systemTheme?.addEventListener('change', syncSystemTheme)
+		return () => {
+			window.removeEventListener('storage', syncBrowserTheme)
+			systemTheme?.removeEventListener('change', syncSystemTheme)
+		}
 	}, [])
 
 	useEffect(() => {

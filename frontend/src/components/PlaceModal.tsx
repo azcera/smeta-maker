@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { useSmetaStore } from '../store/smetaStore'
+import { useEscape } from '../utils/hooks/useEscape'
 import { SelectComponent, type SwitcherOption } from './SelectComponent'
 
 interface Props {
@@ -41,6 +42,7 @@ function PlaceForm({
 	const { addPlace, isDark, renamePlace } = useSmetaStore()
 	const [name, setName] = useState(value)
 	const inputRef = useRef<HTMLInputElement>(null)
+	useEscape(onClose, true, 'dialog')
 
 	useEffect(() => {
 		// после paint модалки
@@ -75,6 +77,9 @@ function PlaceForm({
 
 			{/* Модалка */}
 			<div
+				role='dialog'
+				aria-modal='true'
+				aria-label={value ? 'Редактирование помещения' : 'Новое помещение'}
 				className={`relative w-full max-w-sm rounded-2xl p-6 shadow-xl ${
 					isDark ? 'bg-neutral-900' : 'bg-white'
 				}`}

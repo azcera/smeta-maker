@@ -11,8 +11,11 @@ export type DraftStep = DraftOperation & { draftId?: string; startsBatch?: boole
 export const formatNumber = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 4 })
 export const formatMoney = (value: number) => `${value.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`
 
-export function readEstimate(): Estimate {
-	const { objectName, places, transportCost, trashCost, isTransportCost, isTrashCost } = useSmetaStore.getState()
+export function readEstimate(projectId: string | undefined): Estimate {
+	const state = useSmetaStore.getState()
+	const data = projectId ? (state.activeProjectId === projectId ? state : state.projects[projectId]?.data) : undefined
+	const { objectName, places, transportCost, trashCost, isTransportCost, isTrashCost } =
+		data ?? useSmetaStore.getInitialState()
 	return { objectName, places, transportCost, trashCost, isTransportCost, isTrashCost }
 }
 

@@ -4,7 +4,6 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { fetchWorks, getLastUpdateTime, normalizeDbWork } from '../api/smetaApi'
 import type { NormalizedWork, Place, PlacesArray, Work } from '../types'
 
-export type ViewTypes = 'TOTAL' | 'QUANTITY'
 export const trainingProjectId = 'training'
 const legacyStorageKey = 'smeta-storage'
 const themeStorageKey = 'smeta-theme'
@@ -34,16 +33,8 @@ function readStoredTheme() {
 	}
 }
 
-function readLegacyTheme() {
-	try {
-		const value = JSON.parse(localStorage.getItem(legacyStorageKey) ?? 'null')?.state?.isDark
-		return typeof value === 'boolean' ? value : undefined
-	} catch {
-		return undefined
-	}
-}
-
 let browserTheme = readStoredTheme()
+export const systemTheme = globalThis.matchMedia?.('(prefers-color-scheme: dark)')
 
 function rememberTheme(isDark: boolean) {
 	browserTheme = isDark
@@ -85,7 +76,9 @@ const emptyProject: ProjectData = {
 interface SmetaStore extends ProjectData {
 	projects: Record<string, Project>
 	activeProjectId: string | null
-	createProject: (name: string) => string
+	createProject: (name: string, initialData?: Partial<ProjectData>) => string
+	renameProject: (id: string, name: string) => void
+	deleteProject: (id: string) => void
 	openProject: (id: string) => void
 	updateProject: (
 		update: Partial<ProjectData> | ((state: SmetaStore) => Partial<ProjectData>)
@@ -106,9 +99,6 @@ interface SmetaStore extends ProjectData {
 
 	defaultIncludePlaceTotals: boolean
 	setIncludePlaceTotals: (value: boolean) => void
-
-	viewType: ViewTypes
-	setViewType: (value: ViewTypes) => void
 
 	addPlace: (name: string) => string // возвращает id
 	removePlace: (placeId: string) => void
@@ -147,9 +137,6 @@ interface SmetaStore extends ProjectData {
 
 	checkUpdates: () => Promise<void>
 
-	isSolidView: boolean
-	setIsSolidView: (value: boolean) => void
-
 	collapsedIds: string[]
 	setCollapsedIds: (value: string[]) => void
 	toggleCollapse: (id: string) => void
@@ -163,7 +150,7 @@ export const useSmetaStore = create<SmetaStore>()(
 			projects: {},
 			activeProjectId: null,
 			defaultIncludePlaceTotals: emptyProject.includePlaceTotals,
-			createProject: name => {
+			createProject: (name, initialData) => {
 				const id = nanoid()
 				set(state => ({
 					projects: {
@@ -171,12 +158,31 @@ export const useSmetaStore = create<SmetaStore>()(
 						[id]: {
 							id,
 							updatedAt: Date.now(),
-							data: { ...emptyProject, objectName: name, includePlaceTotals: state.defaultIncludePlaceTotals }
+							data: { ...emptyProject, includePlaceTotals: state.defaultIncludePlaceTotals, ...initialData, objectName: name }
 						}
 					}
 				}))
 				return id
 			},
+			renameProject: (id, name) => set(state => {
+				const project = state.projects[id]
+				if (!project || project.data.objectName === name) return state
+				return {
+					...(state.activeProjectId === id ? { objectName: name } : {}),
+					projects: {
+						...state.projects,
+						[id]: { ...project, updatedAt: Date.now(), data: { ...project.data, objectName: name } }
+					}
+				}
+			}),
+			deleteProject: id => set(state => {
+				if (!Object.hasOwn(state.projects, id)) return state
+				const projects = { ...state.projects }
+				delete projects[id]
+				return state.activeProjectId === id
+					? { ...emptyProject, projects, activeProjectId: null, collapsedIds: [], isReorder: false }
+					: { projects }
+			}),
 			openProject: id => {
 				const state = get()
 				if (state.activeProjectId === id) return
@@ -215,7 +221,7 @@ export const useSmetaStore = create<SmetaStore>()(
 
 			setTrashCost: value => get().updateProject({ trashCost: value }),
 
-			isDark: browserTheme ?? readLegacyTheme() ?? true,
+			isDark: browserTheme ?? systemTheme?.matches ?? false,
 			setDark: value => {
 				rememberTheme(value)
 				withoutSavingAccount(() => set({ isDark: value }))
@@ -233,12 +239,6 @@ export const useSmetaStore = create<SmetaStore>()(
 
 			setIncludePlaceTotals: value => get().updateProject({ includePlaceTotals: value }),
 
-			viewType: 'TOTAL',
-			setViewType(value) {
-				set({
-					viewType: value
-				})
-			},
 
 			addPlace: name => {
 				const id = nanoid()
@@ -417,11 +417,6 @@ export const useSmetaStore = create<SmetaStore>()(
 				}
 			},
 
-			isSolidView: false,
-			setIsSolidView: value =>
-				set({
-					isSolidView: value
-				}),
 			collapsedIds: [],
 			setCollapsedIds: value => set({ collapsedIds: value }),
 			toggleCollapse: id => {
@@ -459,14 +454,11 @@ export const useSmetaStore = create<SmetaStore>()(
 					isTransportCost = false,
 					isTrashCost = false,
 					importedTable = null,
-					isDark,
-					viewType = 'TOTAL',
 					dbWorks = [],
 					isSearchMethod = true,
 					isTourCompleted = false,
 					dbUnits = [],
-					dbUpdateTime = null,
-					isSolidView = false
+					dbUpdateTime = null
 				} = persisted as Partial<SmetaStore>
 				const projects: SmetaStore['projects'] = {}
 				if (objectName.trim() || places.length || importedTable || isTransportCost || isTrashCost ||
@@ -485,23 +477,30 @@ export const useSmetaStore = create<SmetaStore>()(
 				}
 				return {
 					projects,
-					isDark, viewType, dbWorks, isSearchMethod, isTourCompleted, dbUnits, dbUpdateTime, isSolidView
+					dbWorks, isSearchMethod, isTourCompleted, dbUnits, dbUpdateTime
 				}
 			},
 			merge: (persisted, current) => {
-				const { isDark, ...saved } = (persisted ?? {}) as Partial<SmetaStore>
-				return { ...current, ...saved, isDark: browserTheme ?? (typeof isDark === 'boolean' ? isDark : current.isDark) }
+				const saved = (persisted ?? {}) as Partial<SmetaStore>
+				return {
+					...current,
+					projects: saved.projects ?? current.projects,
+					defaultIncludePlaceTotals: saved.defaultIncludePlaceTotals ?? current.defaultIncludePlaceTotals,
+					dbWorks: saved.dbWorks ?? current.dbWorks,
+					isSearchMethod: saved.isSearchMethod ?? current.isSearchMethod,
+					isTourCompleted: saved.isTourCompleted ?? current.isTourCompleted,
+					dbUnits: saved.dbUnits ?? current.dbUnits,
+					dbUpdateTime: saved.dbUpdateTime ?? current.dbUpdateTime
+				}
 			},
 			partialize: state => ({
 				projects: state.projects,
 				defaultIncludePlaceTotals: state.defaultIncludePlaceTotals,
-				viewType: state.viewType,
 				dbWorks: state.dbWorks,
 				isSearchMethod: state.isSearchMethod,
 				isTourCompleted: state.isTourCompleted,
 				dbUnits: state.dbUnits,
-				dbUpdateTime: state.dbUpdateTime,
-				isSolidView: state.isSolidView
+				dbUpdateTime: state.dbUpdateTime
 			})
 		}
 	)
@@ -517,17 +516,20 @@ export async function selectStorageAccount(account: string | null) {
 	if (account) {
 		useSmetaStore.persist.setOptions({ name: `${legacyStorageKey}:${account}` })
 		await useSmetaStore.persist.rehydrate()
-		if (storageAccount === account && browserTheme === undefined) {
-			rememberTheme(useSmetaStore.getState().isDark)
-		}
 	}
 }
 
 export function syncBrowserTheme(event: StorageEvent) {
-	if (event.key !== themeStorageKey) return
-	const isDark = parseTheme(event.newValue)
-	browserTheme = isDark
-	if (isDark !== undefined) withoutSavingAccount(() => useSmetaStore.setState({ isDark }))
+	if (event.key !== themeStorageKey && event.key !== null) return
+	browserTheme = parseTheme(event.newValue)
+	syncSystemTheme()
+}
+
+export function syncSystemTheme() {
+	const isDark = browserTheme ?? systemTheme?.matches ?? false
+	if (useSmetaStore.getState().isDark !== isDark) {
+		withoutSavingAccount(() => useSmetaStore.setState({ isDark }))
+	}
 }
 
 export function hasLegacyEstimates() {

@@ -74,7 +74,7 @@ export function WorkSearchStep({
 
 	return (
 		<div
-			className={`max-w-md mx-auto flex flex-col h-full min-h-0 overflow-hidden relative w-full ${
+			className={`workspace-page max-w-md lg:max-w-3xl mx-auto flex flex-col h-full min-h-0 overflow-hidden relative w-full ${
 				isDark ? 'bg-neutral-950' : 'bg-slate-100'
 			}`}
 		>
