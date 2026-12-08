@@ -82,17 +82,9 @@ export function WorkSearchStep({
 				onBackClick={onBack}
 				subtitle={currentPlaceName}
 				selectableSubtitle
-				backButtonClassName='grid size-11 place-items-center'
+				overlay
 				title={isReplacing ? 'Замена работы' : 'Новая работа'}
-				headerClasses={`${
-					isInputFocused
-						? 'translate-y-0 opacity-100 transition-none'
-						: 'transition-transform duration-300 ease-in-out'
-				} ${
-					!isInputFocused && !isHeaderVisible
-						? '-translate-y-full opacity-0 pointer-events-none'
-						: 'translate-y-0 opacity-100'
-				}`}
+				headerClasses={!isInputFocused && !isHeaderVisible ? 'invisible' : undefined}
 				child={
 					<>
 						{showSearch ? (
@@ -124,8 +116,8 @@ export function WorkSearchStep({
 				className='app-scroll px-4 no-scrollbar flex flex-col w-full flex-1 min-h-0 space-y-2 pb-10'
 				style={{
 					paddingTop: showSearch
-						? 'calc(142px + env(safe-area-inset-top, 0px))'
-						: 'calc(72px + env(safe-area-inset-top, 0px))'
+						? 'calc(146px + env(safe-area-inset-top, 0px))'
+						: 'calc(76px + env(safe-area-inset-top, 0px))'
 				}}
 			>
 				{(queryLength > 1 || (queryLength === 0 && openedCategory !== null)) &&

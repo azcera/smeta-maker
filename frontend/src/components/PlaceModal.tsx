@@ -79,17 +79,19 @@ function PlaceForm({
 					isDark ? 'bg-neutral-900' : 'bg-white'
 				}`}
 			>
-				<div className='flex items-center justify-between mb-5'>
+				<div className='mb-5 flex items-center justify-between gap-2'>
 					<h2 className='text-lg font-semibold'>
 						{value.length > 0 ? 'Редактирование помещения' : 'Новое помещение'}
 					</h2>
 					<button
+						type='button'
+						aria-label='Закрыть'
 						onClick={onClose}
-						className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+						className={`grid size-12 shrink-0 place-items-center rounded-xl cursor-pointer transition-colors ${
 							isDark ? 'hover:bg-neutral-800' : 'hover:bg-slate-100'
 						}`}
 					>
-						<X className='w-5 h-5' />
+						<X size={22} aria-hidden='true' />
 					</button>
 				</div>
 
@@ -154,7 +156,7 @@ function PlaceForm({
 						<button
 							type='button'
 							onClick={onClose}
-							className={`flex-1 h-11 rounded-xl text-sm font-medium cursor-pointer transition-colors ${
+							className={`flex-1 min-h-12 rounded-xl text-sm font-medium cursor-pointer transition-colors ${
 								isDark
 									? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
 									: 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -166,7 +168,7 @@ function PlaceForm({
 							id='bluePlaceModalButton'
 							type='submit'
 							disabled={name.trim() === value}
-							className={`flex-1 h-11 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50  ${name.trim() === value ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+							className={`flex-1 min-h-12 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50  ${name.trim() === value ? 'cursor-not-allowed' : 'cursor-pointer'}`}
 						>
 							{value.length > 0 ? 'Изменить' : 'Добавить'}
 						</button>

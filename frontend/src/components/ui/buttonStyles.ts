@@ -1,0 +1,1 @@
+export const primaryActionClass = 'flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-white transition-colors bg-blue-600 hover:bg-blue-700 disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-neutral-100'

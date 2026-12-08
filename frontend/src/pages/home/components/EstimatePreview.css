@@ -1,0 +1,81 @@
+.estimate-preview-sheet {
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	background: #f7f8fa;
+	color-scheme: light;
+	overscroll-behavior: contain;
+	touch-action: pan-x pan-y;
+	scroll-padding-top: 2rem;
+	scroll-padding-left: 3rem;
+}
+
+.estimate-preview-sheet table {
+	table-layout: fixed;
+	border-collapse: separate;
+	border-spacing: 0;
+	background: #fff;
+	color: #15191e;
+	font-family: Calibri, Arial, sans-serif;
+	line-height: 1.22;
+	font-variant-numeric: tabular-nums;
+}
+
+.estimate-preview-sheet :is(td, th) {
+	padding: 0.12em 0.22em;
+	border-right: 1px solid #d3d3d3;
+	border-bottom: 1px solid #d3d3d3;
+	vertical-align: middle;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.estimate-preview-sheet [data-framed='true'] [data-column] {
+	border-color: #1b1b1b;
+}
+
+.estimate-preview-sheet [data-row='8'] [data-column] {
+	border-top: 1px solid #1b1b1b;
+}
+
+.estimate-preview-sheet [data-serif='true'] {
+	font-family: Cambria, Georgia, serif;
+}
+
+.sheet-contract {
+	display: grid;
+	grid-template-columns: 34% 24% 14% 9% 12% 7%;
+	text-align: center;
+	white-space: normal;
+}
+
+.sheet-contract span:nth-child(2) { grid-column: 3; }
+
+.estimate-preview-sheet [data-column] { cursor: cell; }
+.estimate-preview-sheet[data-dragging='true'],
+.estimate-preview-sheet[data-dragging='true'] [data-column] { cursor: grabbing; }
+
+.estimate-preview-sheet :is(thead th, .sheet-row-number) {
+	position: sticky;
+	background: #f6f7f8;
+	color: #4b5563;
+	text-align: center;
+	font-weight: 400;
+	font-size: 0.8em;
+}
+
+.estimate-preview-sheet thead th { top: 0; z-index: 2; }
+.estimate-preview-sheet .sheet-row-number { left: 0; z-index: 1; vertical-align: bottom; }
+.estimate-preview-sheet thead .sheet-row-number { z-index: 3; }
+
+.estimate-preview-sheet :is(thead th, .sheet-row-number)[data-axis='true'] {
+	background: #cfe5ff;
+	color: #133e70;
+	font-weight: 700;
+}
+
+.estimate-preview-sheet [data-active='true'],
+.estimate-preview-sheet [data-column]:focus-visible {
+	outline: 2px solid #107c41;
+	outline-offset: -2px;
+}

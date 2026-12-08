@@ -14,6 +14,9 @@ interface Props {
 	className?: string
 	buttonClassName?: string
 	name: string
+	placeholder?: string
+	disabled?: boolean
+	nativeOnIOS?: boolean
 }
 
 export function SelectComponent({
@@ -22,7 +25,10 @@ export function SelectComponent({
 	className,
 	name,
 	options,
-	buttonClassName
+	buttonClassName,
+	placeholder = 'Выберите...',
+	disabled = false,
+	nativeOnIOS = true
 }: Props) {
 	const [isOpen, setIsOpen] = useState(false)
 	const [isMobile, setIsMobile] = useState(false)
@@ -38,14 +44,14 @@ export function SelectComponent({
 	// Определяем мобильное устройство
 	useEffect(() => {
 		const checkMobile = () => {
-			const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+			const isIos = nativeOnIOS && /iPhone|iPad|iPod/i.test(navigator.userAgent)
 			setIsMobile(isIos)
 		}
 
 		checkMobile()
 		window.addEventListener('resize', checkMobile)
 		return () => window.removeEventListener('resize', checkMobile)
-	}, [])
+	}, [nativeOnIOS])
 
 	// Закрытие кастомного селекта при клике снаружи (только десктоп)
 	useEffect(() => {
@@ -74,6 +80,8 @@ export function SelectComponent({
 				}
 			>
 				<select
+					aria-label={name}
+					disabled={disabled}
 					size={8}
 					value={value ?? ''}
 					onChange={e => setValue(e.target.value)}
@@ -81,7 +89,7 @@ export function SelectComponent({
 					onBlur={() => setIsOpen(false)}
 					className={
 						buttonClassName ??
-						`${themeClasses} py-1 w-full flex items-center justify-between cursor-pointer pr-10 pl-2 focus:outline-0 appearance-none rounded-md truncate`
+						`${themeClasses} min-h-12 w-full flex items-center justify-between cursor-pointer pr-10 pl-2 focus:outline-0 appearance-none rounded-md truncate`
 					}
 				>
 					{!value && (
@@ -90,7 +98,7 @@ export function SelectComponent({
 							disabled
 							hidden
 						>
-							Выберите элемент
+							{placeholder}
 						</option>
 					)}
 					<optgroup label={name}>
@@ -127,40 +135,48 @@ export function SelectComponent({
 		>
 			<button
 				type='button'
+				disabled={disabled}
+				aria-label={`${name}: ${selected?.name ?? placeholder}`}
+				aria-expanded={isOpen && !disabled}
 				onClick={() => setIsOpen(prev => !prev)}
+				onKeyDown={event => {
+					if (event.key === 'Escape') setIsOpen(false)
+				}}
 				className={
 					buttonClassName ??
-					`${themeClasses} py-1 w-full flex items-center justify-between pr-10 pl-2  rounded-md truncate text-left`
+					`${themeClasses} min-h-12 w-full flex items-center justify-between pr-10 pl-2  rounded-md truncate text-left`
 				}
 			>
-				<span className='truncate'>{selected?.name ?? 'Выберите...'}</span>
+				<span className='truncate'>{selected?.name ?? placeholder}</span>
 			</button>
 
 			<ChevronDown
 				className={`
-          w-5 h-5 absolute right-3 pointer-events-none
+          w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none
           transition-transform duration-200
           ${isOpen ? 'rotate-180' : 'rotate-0'}
         `}
 			/>
 
-			{isOpen && (
+			{isOpen && !disabled && (
 				<ul
 					className={`
             absolute top-full left-0 right-0 mt-1 z-50
-            rounded-md shadow-lg overflow-hidden border
+            max-h-60 overflow-y-auto rounded-md shadow-lg border
             ${isDark ? 'bg-neutral-800 border-neutral-700' : 'bg-white border-slate-200'}
           `}
 				>
 					{options.map(o => (
-						<li
-							key={o.id}
-							onClick={() => {
-								setValue(o.id)
-								setIsOpen(false)
-							}}
-							className={`
-                px-3 py-2 cursor-pointer truncate
+						<li key={o.id}>
+							<button
+								type='button'
+								aria-pressed={o.id === value}
+								onClick={() => {
+									setValue(o.id)
+									setIsOpen(false)
+								}}
+								className={`
+                block w-full px-3 py-2 cursor-pointer text-left
                 ${
 									o.id === value
 										? isDark
@@ -171,8 +187,9 @@ export function SelectComponent({
 											: 'hover:bg-slate-100'
 								}
               `}
-						>
-							{o.name}
+							>
+								{o.name}
+							</button>
 						</li>
 					))}
 				</ul>

@@ -38,7 +38,7 @@ export function ActionsMenu({ label, opensUp, actions }: ActionsMenuProps) {
 				aria-label={label}
 				aria-expanded={open}
 				onClick={() => setOpen(value => !value)}
-				className={`grid place-items-center bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 ${opensUp ? 'size-14 rounded-2xl' : 'size-11 rounded-xl'}`}
+				className={`grid place-items-center bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 ${opensUp ? 'size-14 rounded-2xl' : 'size-12 rounded-xl'}`}
 			>
 				<Ellipsis size={22} aria-hidden='true' />
 			</button>
@@ -54,7 +54,7 @@ export function ActionsMenu({ label, opensUp, actions }: ActionsMenuProps) {
 								trigger.current?.focus()
 								action.onClick()
 							}}
-							className='block min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-neutral-800'
+							className='block min-h-12 w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-neutral-800'
 						>
 							{action.label}
 						</button>

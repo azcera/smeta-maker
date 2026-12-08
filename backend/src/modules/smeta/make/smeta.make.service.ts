@@ -8,11 +8,15 @@ import {
 	setBorderRange
 } from '../../../utils/excel'
 import type { GenerateSmetaBody } from './smeta.make.schema'
+import { getSmetaPreview } from './smeta.make.preview'
+
+const RUBLE_FORMAT = '#,##0.00" ₽"'
+const WHOLE_RUBLE_FORMAT = '#,##0" ₽"'
 
 export const generateSmeta = async (body: GenerateSmetaBody) => {
 	const year = new Date().getFullYear()
 
-	const { object, places, includePlaceTotals = true, transportCost, trashCost } = body
+	const { object, places, includePlaceTotals = true, transportCost, trashCost, includePreview } = body
 
 	const placeEntries = Object.entries(places)
 
@@ -30,6 +34,8 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 	if (!sheet) {
 		throw new Error('Лист не найден в шаблоне')
 	}
+
+	sheet.getColumn('E').width = 16
 
 	// Шапка сметы
 	sheet.getCell('C4').value = object
@@ -79,7 +85,6 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 			row.getCell(3).value = work.unit || ''
 			row.getCell(4).value = quantity
 			row.getCell(5).value = price
-			row.getCell(5).numFmt = '#,##0.00" ₽"'
 
 			total += quantity * price
 
@@ -141,8 +146,6 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 				bold: true,
 				italic: true
 			}
-
-			subtotalRow.getCell(6).numFmt = '#,##0.00" ₽"'
 
 			applyRowAlignment(subtotalRow, true)
 
@@ -212,7 +215,32 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 
 	totalRow.commit()
 
+	for (let rowNumber = 9; rowNumber <= currentRow; rowNumber++) {
+		const row = sheet.getRow(rowNumber)
+		for (const column of [5, 6]) {
+			const cell = row.getCell(column)
+			if (cell.type === ExcelJS.ValueType.Number || cell.type === ExcelJS.ValueType.Formula) {
+				// Ячейки шаблона могут ссылаться на один объект стиля.
+				cell.style = { ...cell.style, numFmt: RUBLE_FORMAT }
+			}
+		}
+	}
+
+	// Убираем нулевые копейки с учётом пересчёта формул в Excel.
+	sheet.addConditionalFormatting({
+		ref: `E9:F${currentRow}`,
+		rules: [
+			{
+				type: 'expression',
+				priority: 1,
+				formulae: ['AND(ISNUMBER(E9),MOD(ROUND(E9,2),1)=0)'],
+				style: { numFmt: WHOLE_RUBLE_FORMAT }
+			}
+		]
+	})
+
 	setBorderRange(sheet, 9, currentRow)
+	const totalRowNumber = currentRow
 
 	// Примечание и согласие заказчика
 	currentRow += 2
@@ -256,6 +284,7 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 
 	return {
 		xlsxBuffer,
-		filename
+		filename,
+		preview: includePreview ? getSmetaPreview(sheet, totalRowNumber, currentRow) : undefined
 	}
 }

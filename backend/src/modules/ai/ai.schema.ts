@@ -49,7 +49,8 @@ const operation = z.discriminatedUnion('type', [
 	z.strictObject({ type: z.literal('removePlace'), placeId: id }),
 	z.strictObject({
 		type: z.literal('addWork'), placeId: id, name, unit: name, quantity,
-		search: search.optional(), catalogId: z.number().int().positive().optional(), price: money.optional()
+		search: search.optional(), catalogId: z.number().int().positive().optional(), price: money.optional(),
+		estimateAs: z.literal('bathtubSeal').optional()
 	}),
 	z.strictObject({
 		type: z.literal('updateWork'), placeId: id, workId: id,
@@ -68,12 +69,18 @@ const operation = z.discriminatedUnion('type', [
 	z.strictObject({ type: z.literal('settings'), values: settings })
 ])
 
+const clarification = z.strictObject({
+	question: z.string().trim().min(1).max(400),
+	options: z.array(z.string().trim().min(1).max(240)).min(2).max(4)
+})
+
 export const replySchema = z.strictObject({
 	message: z.string().trim().min(1).max(4500),
 	plans: z.array(room).max(12).nullable(),
 	operations: z.array(operation).max(80),
 	catalogTopics: z.array(z.string().trim().min(2).max(100)).max(8).optional(),
 	showCatalog: z.boolean().optional(),
+	clarification: clarification.optional(),
 	discardDraft: z.boolean().optional()
 })
 
@@ -100,6 +107,7 @@ export const requestSchema = z.strictObject({
 	})).max(12),
 	plans: z.array(room).max(12),
 	pendingDraft: z.string().max(18000).optional(),
+	draftContext: z.strictObject({ unpricedWorkIds: z.array(id) }).optional(),
 	referenceEstimates: z.array(referenceEstimate).optional(),
 	estimate: referenceEstimate.extend({
 		places: z.array(place.extend({
@@ -119,11 +127,11 @@ export type CatalogOption = { id: number; name: string; unit: string; price: num
 export type RoomPlan = Room & { metrics: z.infer<typeof metricsSchema> }
 export type DraftOperation =
 	| Exclude<ModelOperation, { type: 'addWork' | 'updateWork' }>
-	| (Omit<Extract<ModelOperation, { type: 'addWork' }>, 'search' | 'quantity' | 'catalogId'> & {
+	| (Omit<Extract<ModelOperation, { type: 'addWork' }>, 'search' | 'quantity' | 'catalogId' | 'estimateAs'> & {
 		quantity: number; rates?: CatalogOption[]; suggestedRate?: number
 	})
 	| (Omit<Extract<ModelOperation, { type: 'updateWork' }>, 'search' | 'quantity' | 'catalogId'> & {
 		quantity?: number; rates?: CatalogOption[]; suggestedRate?: number
 	})
 
-export type AiReply = { message: string; plans: RoomPlan[]; operations: DraftOperation[]; catalog?: CatalogOption[]; discardDraft?: boolean }
+export type AiReply = { message: string; plans: RoomPlan[]; operations: DraftOperation[]; catalog?: CatalogOption[]; clarification?: z.infer<typeof clarification>; discardDraft?: boolean }

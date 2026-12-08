@@ -43,15 +43,17 @@ export default function Modal({
 					isDark ? 'bg-neutral-900' : 'bg-white'
 				}`}
 			>
-				<div className='flex items-center justify-between mb-5'>
+				<div className='flex items-center justify-between gap-2 mb-5'>
 					<h2 className='text-lg font-semibold'>{title}</h2>
 					<button
+						type='button'
+						aria-label='Закрыть'
 						onClick={onClose}
-						className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+						className={`grid size-12 shrink-0 place-items-center rounded-xl cursor-pointer transition-colors ${
 							isDark ? 'hover:bg-neutral-800' : 'hover:bg-slate-100'
 						}`}
 					>
-						<X className='w-5 h-5' />
+						<X size={22} aria-hidden='true' />
 					</button>
 				</div>
 
@@ -70,7 +72,7 @@ export default function Modal({
 						<button
 							type='button'
 							onClick={buttons.grey.onClick}
-							className={`flex-1 h-11 rounded-xl text-sm font-medium cursor-pointer transition-colors ${
+							className={`flex-1 min-h-12 rounded-xl text-sm font-medium cursor-pointer transition-colors ${
 								isDark
 									? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
 									: 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -84,7 +86,7 @@ export default function Modal({
 						id='blueModalButton'
 						type='button'
 						onClick={buttons.blue.onClick}
-						className='flex-1 h-11 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+						className='flex-1 min-h-12 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 					>
 						{buttons.blue.title}
 					</button>

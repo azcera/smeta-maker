@@ -1,5 +1,4 @@
 import { accountFetch } from '../../api/authApi'
-import { nanoid } from 'nanoid'
 import type { AiReply, AiRequest, DraftOperation } from '../../../../backend/src/modules/ai/ai.schema'
 import { useSmetaStore } from '../../store/smetaStore'
 import type { Place, Work } from '../../types'
@@ -8,6 +7,7 @@ export type { AiReply, AiRequest, DraftOperation, RoomPlan } from '../../../../b
 
 export type RateChoice = { value: string; manualPrice?: string }
 export type Estimate = AiRequest['estimate']
+export type DraftStep = DraftOperation & { draftId?: string; startsBatch?: boolean }
 export const formatNumber = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 4 })
 export const formatMoney = (value: number) => `${value.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`
 
@@ -31,7 +31,10 @@ export async function askAi(input: AiRequest, signal: AbortSignal): Promise<AiRe
 	return result
 }
 
-const describe = (work: Work) => `${work.name} · ${formatNumber(work.quantity)} ${work.unit} × ${formatMoney(work.price)} = ${formatMoney(work.quantity * work.price)}`
+const describe = (work: Work, unpriced = false) => {
+	const quantity = `${work.name} · ${formatNumber(work.quantity)} ${work.unit}`
+	return unpriced ? `${quantity} · без расценки` : `${quantity} × ${formatMoney(work.price)} = ${formatMoney(work.quantity * work.price)}`
+}
 
 function resolveRate(operation: Extract<DraftOperation, { type: 'addWork' | 'updateWork' }>, choice: RateChoice | undefined) {
 	if (!operation.rates) return {}
@@ -47,11 +50,12 @@ function resolveRate(operation: Extract<DraftOperation, { type: 'addWork' | 'upd
 	return selected ? { name: selected.name, unit: selected.unit, price: operation.price ?? selected.price, fromDb: operation.price === undefined } : null
 }
 
-export function buildDraft(base: Estimate, operations: DraftOperation[], choices: Record<number, RateChoice>) {
+export function buildDraft(base: Estimate, operations: DraftStep[], choices: Record<number, RateChoice>) {
 	const estimate = structuredClone(base)
 	const aliases = new Map<string, string>()
 	const changes: string[] = []
-	let unresolved = false
+	const unpricedWorkIds = new Set<string>()
+	const rateInputByWork = new Map<string, number>()
 
 	function findPlace(id: string): Place {
 		const found = estimate.places.find(place => place.id === (aliases.get(id) ?? id))
@@ -65,6 +69,7 @@ export function buildDraft(base: Estimate, operations: DraftOperation[], choices
 	}
 
 	for (const [index, operation] of operations.entries()) {
+		if (operation.startsBatch) aliases.clear()
 		if (operation.type === 'adjustWorks') {
 			const { field, targets, multiply, add = 0 } = operation
 			const selected = new Set<Work>()
@@ -80,15 +85,17 @@ export function buildDraft(base: Estimate, operations: DraftOperation[], choices
 			for (const place of estimate.places) {
 				for (const item of place.works) {
 					if (!selected.has(item)) continue
+					const unpriced = unpricedWorkIds.has(item.id)
+					if (field === 'price' && unpriced) throw new Error(`Укажите расценку для позиции «${item.name}» перед её пересчётом.`)
 					const precision = field === 'price' ? 100 : 10000
 					const value = Math.round((item[field] * multiply + add) * precision) / precision
 					const valid = field === 'price' ? value >= 0 && value <= 1e9 : value > 0 && value <= 1e8
 					if (!valid) throw new Error(`Недопустимое значение после пересчёта позиции «${item.name}».`)
 					if (item[field] === value) continue
-					const before = describe(item)
+					const before = describe(item, unpriced)
 					item[field] = value
 					if (field === 'price') item.fromDb = false
-					changes.push(`${place.name} · ${before} → ${describe(item)}`)
+					changes.push(`${place.name} · ${before} → ${describe(item, unpriced)}`)
 				}
 			}
 			continue
@@ -112,7 +119,7 @@ export function buildDraft(base: Estimate, operations: DraftOperation[], choices
 		if (operation.type === 'addPlace') {
 			if (!operation.placeId.startsWith('new-') || aliases.has(operation.placeId)) throw new Error('Помощник указал некорректный идентификатор нового помещения.')
 			checkPlaceName(operation.name)
-			const id = nanoid()
+			const id = operation.draftId ?? operation.placeId
 			aliases.set(operation.placeId, id)
 			estimate.places.push({ id, name: operation.name, works: [] })
 			changes.push(`Добавить помещение «${operation.name}»`)
@@ -138,31 +145,37 @@ export function buildDraft(base: Estimate, operations: DraftOperation[], choices
 			continue
 		}
 		if (operation.type === 'removePlace') {
+			for (const item of place.works) {
+				unpricedWorkIds.delete(item.id)
+				rateInputByWork.delete(item.id)
+			}
 			estimate.places = estimate.places.filter(item => item.id !== place.id)
 			changes.push(`Удалить помещение «${place.name}» и его работы (${place.works.length})`)
 			continue
 		}
 
 		if (operation.type === 'addWork') {
+			if (!operation.draftId) throw new Error('Для новой работы не задан идентификатор.')
+			if (operation.rates) rateInputByWork.set(operation.draftId, index)
 			const rate = resolveRate(operation, choices[index])
 			if (rate === 'skip') continue
 			const price = rate?.price ?? operation.price
-			if (!rate || price === undefined) {
-				unresolved = true
-				continue
-			}
-			const item: Work = { id: nanoid(), name: operation.name, unit: operation.unit, quantity: operation.quantity, ...rate, price }
+			const item: Work = { id: operation.draftId, name: operation.name, unit: operation.unit, quantity: operation.quantity, ...rate, price: price ?? 0 }
 			place.works.push(item)
-			changes.push(`${place.name} · Добавить ${describe(item)}`)
+			if (!rate || price === undefined) unpricedWorkIds.add(item.id)
+			changes.push(`${place.name} · Добавить ${describe(item, unpricedWorkIds.has(item.id))}`)
 			continue
 		}
 
 		const workIndex = place.works.findIndex(item => item.id === operation.workId)
 		if (workIndex === -1) throw new Error('Помощник указал неизвестную позицию. Уточните запрос в чате.')
 		const current = place.works[workIndex]
+		const wasUnpriced = unpricedWorkIds.has(current.id)
 		if (operation.type === 'removeWork') {
+			unpricedWorkIds.delete(current.id)
+			rateInputByWork.delete(current.id)
 			place.works.splice(workIndex, 1)
-			changes.push(`${place.name} · Удалить ${describe(current)}`)
+			changes.push(`${place.name} · Удалить ${describe(current, wasUnpriced)}`)
 		} else if (operation.type === 'moveWork') {
 			const destination = findPlace(operation.toPlaceId)
 			if (destination.id === place.id && operation.beforeWorkId === current.id) continue
@@ -174,10 +187,10 @@ export function buildDraft(base: Estimate, operations: DraftOperation[], choices
 		} else {
 			const rate = resolveRate(operation, choices[index])
 			if (rate === 'skip') continue
-			if (!rate) {
-				unresolved = true
-				continue
-			}
+			if (operation.rates) rateInputByWork.set(current.id, index)
+			else if (operation.price !== undefined) rateInputByWork.delete(current.id)
+			if (!rate) unpricedWorkIds.add(current.id)
+			else if (rate.price !== undefined || operation.price !== undefined) unpricedWorkIds.delete(current.id)
 			const item: Work = {
 				...current,
 				name: operation.name ?? current.name,
@@ -188,11 +201,14 @@ export function buildDraft(base: Estimate, operations: DraftOperation[], choices
 				...rate
 			}
 			place.works[workIndex] = item
-			if (JSON.stringify(item) !== JSON.stringify(current)) changes.push(`${place.name} · ${describe(current)} → ${describe(item)}`)
+			const unpriced = unpricedWorkIds.has(item.id)
+			if (wasUnpriced !== unpriced || JSON.stringify(item) !== JSON.stringify(current)) {
+				changes.push(`${place.name} · ${describe(current, wasUnpriced)} → ${describe(item, unpriced)}`)
+			}
 		}
 	}
 
-	const worksTotal = estimate.places.reduce((sum, place) => sum + place.works.reduce((total, work) => total + work.quantity * work.price, 0), 0)
+	const worksTotal = estimate.places.reduce((sum, place) => sum + place.works.reduce((total, work) => total + (unpricedWorkIds.has(work.id) ? 0 : work.quantity * work.price), 0), 0)
 	const total = worksTotal + (estimate.isTransportCost ? estimate.transportCost : 0) + (estimate.isTrashCost ? estimate.trashCost : 0)
-	return { estimate, changes, unresolved, total }
+	return { estimate, changes, unresolved: unpricedWorkIds.size > 0, unpricedWorkIds, rateInputs: new Set(rateInputByWork.values()), total }
 }

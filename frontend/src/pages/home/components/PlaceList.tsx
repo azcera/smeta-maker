@@ -186,7 +186,7 @@ export function PlaceList({
 								}`}
 							>
 								<div className='min-w-0'>
-									<h2 className='select-text wrap-break-word font-semibold'>
+									<h2 className='no-touch-selection select-text wrap-break-word leading-6 font-semibold'>
 										{place.name}
 									</h2>
 									{includePlaceTotals && (
@@ -201,9 +201,9 @@ export function PlaceList({
 										type='button'
 										aria-label='Добавить работу'
 										onClick={() => onAddWorkClick(place.id)}
-										className='flex min-h-11 items-center gap-1.5 rounded-xl bg-blue-100 px-3 font-semibold text-blue-800 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'
+										className='flex min-h-12 items-center gap-1.5 rounded-xl bg-blue-100 px-3 font-semibold text-blue-800 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'
 									>
-										<Plus size={18} aria-hidden='true' />
+										<Plus size={20} aria-hidden='true' />
 										Работа
 									</button>
 									<ActionsMenu label='Действия с помещением' actions={[

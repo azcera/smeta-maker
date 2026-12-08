@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
 
 type PressEventHandler = (e: React.MouseEvent | React.TouchEvent) => void
 
@@ -9,7 +9,6 @@ export function useLongPress(
 ) {
 	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 	const startPositionRef = useRef<{ x: number; y: number } | null>(null)
-	const triggeredRef = useRef(false)
 
 	const stop = useCallback(() => {
 		if (timerRef.current !== null) {
@@ -17,6 +16,8 @@ export function useLongPress(
 			timerRef.current = null
 		}
 	}, [])
+
+	useEffect(() => stop, [stop])
 
 	const start = useCallback(
 		(e: React.MouseEvent | React.TouchEvent) => {
@@ -30,10 +31,8 @@ export function useLongPress(
 				x: point.clientX,
 				y: point.clientY
 			}
-			triggeredRef.current = false
 
 			timerRef.current = setTimeout(() => {
-				triggeredRef.current = true
 				callback(e)
 				timerRef.current = null
 			}, ms)

@@ -84,10 +84,8 @@ export default function SettingsPage() {
 				subtitle='Параметры сметы'
 			/>
 			<div
-				className='app-scroll no-scrollbar flex flex-col w-full flex-1 space-y-5 px-4'
+				className='app-scroll no-scrollbar flex flex-col w-full flex-1 space-y-5 px-4 pt-1'
 				style={{
-					paddingTop: 'calc(56px + 1rem + env(safe-area-inset-top, 0px))',
-					// НЕТ 140px — бара снизу нет
 					paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))'
 				}}
 			>

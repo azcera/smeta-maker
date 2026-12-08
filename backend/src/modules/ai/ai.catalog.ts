@@ -61,6 +61,27 @@ export function compatibleUnit(unit: string, measure: string) {
 	return unitKey(unit) === (measure === 'perimeter' ? 'м' : 'м²')
 }
 
+export function estimateBathtubSeal(catalog: CatalogOption[]) {
+	const matching = catalog.filter(rate => /ванн/iu.test(rate.name) && /гермет|силикон/iu.test(rate.name)
+		&& !/демонтаж|удаление|очистка|(?:материал|герметик|силикон)\s*$/iu.test(rate.name.trim()))
+	const complete = matching.filter(rate => ['компл', 'комплекс', 'комплект', 'работа'].includes(unitKey(rate.unit)))
+	const rates = complete.length ? complete : matching.filter(rate => unitKey(rate.unit) === 'м')
+	// Прямоугольная ванна 170 × 70 см с примыканием к трём стенам.
+	const typicalSeam = 3.1
+	const priceInCents = rates.length
+		? Math.round(rates.reduce((sum, rate) => sum + rate.price, 0) / rates.length * (complete.length ? 1 : typicalSeam) * 100)
+		: undefined
+	const price = priceInCents === undefined ? undefined : Math.ceil(priceInCents / 10_000) * 100
+	return {
+		name: price !== undefined && !complete.length
+			? 'Герметизация стыка ванны со стеной (ориентир: 3,1 пог. м)'
+			: 'Герметизация стыка ванны со стеной (предварительно)',
+		unit: 'комплекс',
+		quantity: 1,
+		...(price === undefined ? { rates: [] } : { price })
+	}
+}
+
 export function findRates(catalog: CatalogOption[], name: string, searches: string[], unit?: string, catalogId?: number) {
 	const queries = [name, ...searches].map(normalize).filter(Boolean)
 	const requested = stage(name) ?? searches.map(stage).find(Boolean)
@@ -78,8 +99,8 @@ export function findRates(catalog: CatalogOption[], name: string, searches: stri
 			const topics = topicKeys(query)
 			return topics.reduce((total, topic) => total + (words.has(topic) ? 10 : category.has(topic) ? 4 : -2), 0)
 		}))
-		const selected = rate.id === catalogId
-		return exact || score > 0 || selected ? [{ rate, exact, score, selected }] : []
+		const selected = rate.id === catalogId && normalize(name) === label
+		return exact || score > 0 ? [{ rate, exact, score, selected }] : []
 	}).sort((a, b) => Number(b.selected) - Number(a.selected) || Number(b.exact) - Number(a.exact) || b.score - a.score)
 	const exact = ranked.filter(item => item.exact)
 	const selected = ranked.find(item => item.selected)

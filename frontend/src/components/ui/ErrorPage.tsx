@@ -45,7 +45,7 @@ export function ErrorPage({ title, desc }: Props) {
 				{desc}
 			</p>
 			<button
-				className={`select-none mt-4 p-5 h-10 rounded-2xl font-semibold text-base transition-colors cursor-pointer flex items-center justify-center gap-2 ${
+				className={`select-none mt-4 min-h-12 px-5 py-2 rounded-2xl font-semibold text-base transition-colors cursor-pointer flex items-center justify-center gap-2 ${
 					isDark
 						? 'bg-white text-black hover:bg-neutral-100'
 						: 'bg-blue-600 text-white hover:bg-blue-700'

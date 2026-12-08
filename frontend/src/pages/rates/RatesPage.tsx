@@ -55,9 +55,9 @@ export default function RatesPage() {
 				<Link
 					to={category === null ? '/' : '/catalog/rates'}
 					aria-label={category === null ? 'К проектам' : 'К категориям'}
-					className='grid size-11 shrink-0 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
+					className='grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
 				>
-					<ArrowLeft size={20} aria-hidden='true' />
+					<ArrowLeft size={22} aria-hidden='true' />
 				</Link>
 				<h1 className='min-w-0 wrap-break-word text-xl font-bold'>{title}</h1>
 			</header>
@@ -111,7 +111,7 @@ export default function RatesPage() {
 						<p role='status' className='text-sm text-slate-600 dark:text-neutral-400'>
 							{retrying ? 'Загружаем расценки…' : 'Расценки пока недоступны'}
 						</p>
-						<button type='button' disabled={retrying} onClick={() => void reload()} className='min-h-11 rounded-xl bg-gray-200 px-4 text-sm font-medium disabled:opacity-50 dark:bg-neutral-800'>
+						<button type='button' disabled={retrying} onClick={() => void reload()} className='min-h-12 rounded-xl bg-gray-200 px-4 text-sm font-medium disabled:opacity-50 dark:bg-neutral-800'>
 							Повторить
 						</button>
 					</div>

@@ -17,10 +17,19 @@ export const makeSmeta = async (req: Request, res: Response) => {
 		)
 	}
 
-	const { xlsxBuffer, filename } = await generateSmeta(parsed.data)
+	const { xlsxBuffer, filename, preview } = await generateSmeta(parsed.data)
 
 	if (!xlsxBuffer) {
 		throw new AppError('Ошибка в генерации сметы', 500)
+	}
+
+	if (preview) {
+		return res.json({
+			filename,
+			preview: preview.rows,
+			columnWidths: preview.columnWidths,
+			xlsx: xlsxBuffer.toString('base64')
+		})
 	}
 
 	res.status(200).set({

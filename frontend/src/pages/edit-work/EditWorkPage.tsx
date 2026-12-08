@@ -100,7 +100,7 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 	}, [step, isReplacing])
 
 	useEffect(() => {
-		if (step !== 'form') return
+		if (step !== 'form' || (!isNew && window.matchMedia('(pointer: coarse)').matches)) return
 		const t = setTimeout(() => {
 			const el = quantityRef.current
 			if (!el) return
@@ -113,7 +113,7 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 			}
 		}, 100)
 		return () => clearTimeout(t)
-	}, [step])
+	}, [isNew, step])
 
 	const filtered = useMemo(() => {
 		const works = openedCategory === null

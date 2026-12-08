@@ -66,6 +66,33 @@ export async function getLastUpdateTime(): Promise<number | null> {
 	return null
 }
 
+export interface SmetaPreviewRow {
+	number: number
+	height?: number
+	framed?: boolean
+	cells: {
+		column: number
+		span: number
+		text: string
+		background?: string
+		color?: string
+		align: 'left' | 'center' | 'right'
+		verticalAlign?: 'top' | 'middle' | 'bottom'
+		fontSize?: number
+		serif?: boolean
+		bold?: boolean
+		italic?: boolean
+		underline: boolean
+	}[]
+}
+
+export interface GeneratedSmeta {
+	filename: string
+	preview: SmetaPreviewRow[]
+	columnWidths?: number[]
+	xlsx: string
+}
+
 export async function generateSmeta(payload: {
 	object: string
 	places: Record<
@@ -75,10 +102,10 @@ export async function generateSmeta(payload: {
 	includePlaceTotals?: boolean
 	transportCost?: number
 	trashCost?: number
-}) {
+}): Promise<GeneratedSmeta> {
 	const res = await accountFetch('/make-smeta', {
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(payload)
+		body: JSON.stringify({ ...payload, includePreview: true })
 	})
 
 	if (!res.ok) {
@@ -86,9 +113,5 @@ export async function generateSmeta(payload: {
 		throw new Error(err.error || 'Ошибка генерации сметы')
 	}
 
-	const blob = await res.blob()
-
-	return new Blob([blob], {
-		type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-	})
+	return res.json()
 }

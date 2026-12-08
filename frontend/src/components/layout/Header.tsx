@@ -6,9 +6,10 @@ interface Props {
 	onBackClick: () => void
 	backLabel?: string
 	title: string
+	titleId?: string
 	subtitle?: string
 	selectableSubtitle?: boolean
-	backButtonClassName?: string
+	overlay?: boolean
 	headerClasses?: string
 	child?: ReactElement
 	action?: ReactElement
@@ -19,8 +20,9 @@ export function Header({
 	backLabel = 'Назад',
 	subtitle,
 	selectableSubtitle,
-	backButtonClassName,
+	overlay = false,
 	title,
+	titleId,
 	headerClasses,
 	child,
 	action
@@ -28,8 +30,8 @@ export function Header({
 	const { isDark } = useSmetaStore()
 
 	return (
-		<div
-			className={`fixed top-0 left-0 right-0 z-20 px-4 pb-4 space-y-4 ${
+		<header
+			className={`${overlay ? 'absolute inset-x-0 top-0' : 'relative shrink-0'} z-20 px-4 pb-4 ${
 				isDark ? 'bg-neutral-950' : 'bg-slate-100'
 			} ${headerClasses ?? ''}`}
 			style={{
@@ -45,17 +47,18 @@ export function Header({
 						type='button'
 						onClick={onBackClick}
 						aria-label={backLabel}
-						className={`${backButtonClassName ?? 'p-2 -ml-2'} shrink-0 rounded-xl cursor-pointer ${
+						className={`grid size-12 shrink-0 place-items-center rounded-xl ${
 							isDark ? 'hover:bg-neutral-800' : 'hover:bg-slate-200'
 						}`}
 					>
-						<ArrowLeft className='w-5 h-5' />
+						<ArrowLeft size={22} aria-hidden='true' />
 					</button>
 					<div className='min-w-0'>
-						<h1 className='text-xl font-bold'>{title}</h1>
+						<h1 id={titleId} className='text-xl leading-7 font-bold'>{title}</h1>
 						{subtitle && (
 							<p
-								className={`truncate text-xs ${selectableSubtitle ? 'select-text' : ''} ${
+								title={subtitle}
+								className={`no-touch-selection truncate text-xs leading-4 ${selectableSubtitle ? 'select-text' : ''} ${
 									isDark ? 'text-neutral-400' : 'text-slate-500'
 								}`}
 							>
@@ -67,6 +70,6 @@ export function Header({
 				</div>
 				{child}
 			</div>
-		</div>
+		</header>
 	)
 }

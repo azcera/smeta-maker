@@ -1,6 +1,11 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 @layer base {
+	button {
+		min-width: 3rem;
+		min-height: 3rem;
+	}
+
 	:where(body) {
 		-webkit-user-select: none;
 		user-select: none;
@@ -46,6 +51,8 @@ button:is(:disabled, [aria-disabled='true']) {
 html {
 	background-color: var(--color-slate-100);
 	color-scheme: light;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 
 html.dark {
@@ -71,10 +78,33 @@ body,
 .app-scroll {
 	overflow-y: auto;
 	overflow-x: hidden;
-	-webkit-overflow-scrolling: touch;
 	overscroll-behavior: contain;
 	touch-action: pan-y;
 	min-height: 0;
+}
+
+@media (any-pointer: coarse) {
+	.no-touch-selection,
+	.no-touch-selection * {
+		-webkit-user-select: none;
+		user-select: none;
+		-webkit-touch-callout: none;
+	}
+}
+
+.work-swipe-row[data-swiping] {
+	transform: translateX(var(--swipe-x, 0px));
+	will-change: transform;
+}
+
+.work-swipe-row[data-open] {
+	transform: translateX(var(--swipe-x, var(--swipe-open-x)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.work-swipe-row:not([data-swiping]) {
+		transition: transform 160ms ease-out;
+	}
 }
 
 @keyframes wiggle {

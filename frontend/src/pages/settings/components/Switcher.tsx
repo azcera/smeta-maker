@@ -59,15 +59,15 @@ export default function Switcher({
 					aria-label={title}
 					aria-checked={switchable}
 					onClick={() => setSwitchable(!switchable)}
-					className={` w-12 h-7 shrink-0 rounded-full transition-colors relative cursor-pointer ${
-						switchable ? 'bg-blue-600' : 'bg-slate-300'
-					} `}
+					className='grid h-12 w-14 shrink-0 place-items-center rounded-full'
 				>
-					<div
-						className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-							switchable ? 'translate-x-6' : 'translate-x-1'
+					<span
+						className={`relative h-8 w-14 rounded-full transition-colors ${
+							switchable ? 'bg-blue-600' : 'bg-slate-300'
 						}`}
-					/>
+					>
+						<span className={`absolute top-1 left-1 size-6 rounded-full bg-white shadow transition-transform ${switchable ? 'translate-x-6' : ''}`} />
+					</span>
 				</button>
 			</div>
 			{inputValue ? (

@@ -51,10 +51,10 @@ export default function ProjectsPage() {
 						aria-label='Обучение'
 						title='Обучение'
 						onClick={() => playTour(navigate)}
-						className='flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium hover:bg-slate-200 dark:hover:bg-neutral-800'
+						className='flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium hover:bg-slate-200 dark:hover:bg-neutral-800'
 					>
-						<CircleHelp size={18} aria-hidden='true' />
-						<span className='hidden min-[380px]:inline'>Обучение</span>
+						<CircleHelp size={22} aria-hidden='true' />
+						<span className='hidden min-[400px]:inline'>Обучение</span>
 					</button>
 					<ThemeToggle />
 					<button
@@ -63,9 +63,9 @@ export default function ProjectsPage() {
 						title='Выйти из аккаунта'
 						disabled={pending}
 						onClick={() => void run(signOut)}
-						className='grid size-11 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
+						className='grid size-12 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
 					>
-						<LogOut size={20} aria-hidden='true' />
+						<LogOut size={22} aria-hidden='true' />
 					</button>
 				</div>
 			</header>
@@ -114,7 +114,7 @@ export default function ProjectsPage() {
 						<button
 							type='submit'
 							disabled={!name.trim()}
-							className='min-h-11 flex-1 cursor-pointer rounded-xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+							className='min-h-12 flex-1 cursor-pointer rounded-xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
 						>
 							Создать
 						</button>
@@ -124,7 +124,7 @@ export default function ProjectsPage() {
 								setCreating(false)
 								setName('')
 							}}
-							className='min-h-11 cursor-pointer rounded-xl bg-slate-100 px-4 font-medium hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700'
+							className='min-h-12 cursor-pointer rounded-xl bg-slate-100 px-4 font-medium hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700'
 						>
 							Отмена
 						</button>

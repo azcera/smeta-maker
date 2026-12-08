@@ -55,7 +55,7 @@ export function WorkFormStep({
 	return (
 		<div
 			id='editingPage'
-			className={`max-w-md mx-auto flex flex-col h-dvh overflow-hidden relative w-full ${
+			className={`max-w-md mx-auto flex flex-col h-full min-h-0 overflow-hidden w-full ${
 				isDark ? 'bg-neutral-950' : 'bg-slate-100'
 			}`}
 		>
@@ -64,8 +64,6 @@ export function WorkFormStep({
 				selectableSubtitle
 				title={isNew ? 'Новая работа' : 'Редактирование'}
 				onBackClick={onBack}
-				headerClasses='static! shrink-0'
-				backButtonClassName='grid size-11 place-items-center'
 			/>
 
 			<form

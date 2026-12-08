@@ -151,7 +151,7 @@ export default function LoginPage() {
 										setPasswordError('')
 										setError('')
 									}}
-									className={`${inputClass} pr-14`}
+									className={`${inputClass} min-h-13 pr-14`}
 								/>
 								<LockKeyhole aria-hidden='true' className={iconClass} />
 								<button
@@ -159,9 +159,9 @@ export default function LoginPage() {
 									onClick={() => setShowPassword(visible => !visible)}
 									aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
 									aria-controls='login-password'
-									className='absolute inset-y-1 right-1 grid w-11 place-items-center rounded-lg text-slate-500 outline-none transition-colors hover:bg-slate-200 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white'
+								className='absolute inset-y-0 right-0.5 my-auto grid size-12 place-items-center rounded-lg text-slate-500 outline-none transition-colors hover:bg-slate-200 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white'
 								>
-									{showPassword ? <EyeOff aria-hidden='true' size={18} /> : <Eye aria-hidden='true' size={18} />}
+									{showPassword ? <EyeOff aria-hidden='true' size={22} /> : <Eye aria-hidden='true' size={22} />}
 								</button>
 							</div>
 							<p id='login-password-hint' className='mt-2 text-pretty text-sm text-slate-600 dark:text-neutral-400'>Пароль для входа выдаёт администратор.</p>

@@ -26,6 +26,7 @@ export const generateSmetaBodySchema = z.object({
 		'В одной смете может быть до 2000 работ'
 	),
 	includePlaceTotals: z.boolean().optional(),
+	includePreview: z.boolean().optional(),
 	transportCost: z.coerce.number().nonnegative().optional(),
 	trashCost: z.coerce.number().nonnegative().optional()
 })

@@ -1,6 +1,6 @@
 import { useDraggable } from '@dnd-kit/core'
 import { Menu, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useSmetaStore } from '../../../store/smetaStore'
 import { type Place, type Work } from '../../../types'
@@ -16,7 +16,7 @@ interface Props {
 	onSwipeOpenChange?: (open: boolean) => void
 }
 
-const actionWidth = 96
+const swipeDistance = 112
 
 export default function WorkItem({
 	place,
@@ -34,9 +34,8 @@ export default function WorkItem({
 	const deletePress = useRef<{ pointerId: number; x: number; y: number } | null>(null)
 	const deleteStarted = useRef(false)
 	const ignoreSwipeClick = useRef(false)
-	const [swipeOffset, setSwipeOffset] = useState<number | null>(null)
+	const swipeFrame = useRef(0)
 	const canSwipe = !isOverlay && !isReorder && !showTour && Boolean(onSwipeOpenChange)
-	const revealDelete = canSwipe && (swipeOpen || swipeOffset !== null)
 
 	const {
 		attributes,
@@ -55,9 +54,12 @@ export default function WorkItem({
 	const price = work.price.toLocaleString('ru-RU')
 
 	const longPressEvents = useLongPress(() => {
+		ignoreSwipeClick.current = true
 		onSwipeOpenChange?.(false)
 		setIsReorder(true)
 	}, 800)
+
+	useEffect(() => () => cancelAnimationFrame(swipeFrame.current), [])
 
 	useEffect(() => {
 		if (!canSwipe || !swipeOpen) return
@@ -96,20 +98,31 @@ export default function WorkItem({
 			start.tracking = true
 			ignoreSwipeClick.current = true
 			longPressEvents.onTouchCancel()
+			event.currentTarget.dataset.swiping = ''
 			if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId)
 		}
-		setSwipeOffset(Math.max(0, Math.min(actionWidth, (swipeOpen ? actionWidth : 0) - dx)))
+		const row = event.currentTarget
+		const offset = Math.max(0, Math.min(swipeDistance, (swipeOpen ? swipeDistance : 0) - dx))
+		cancelAnimationFrame(swipeFrame.current)
+		swipeFrame.current = requestAnimationFrame(() => {
+			row.style.setProperty('--swipe-x', `${-offset}px`)
+		})
 	}
 
 	const finishSwipe = (event: PointerEvent<HTMLAnchorElement>) => {
 		const start = swipeStart.current
 		if (!start || start.pointerId !== event.pointerId) return
 		swipeStart.current = null
-		setSwipeOffset(null)
-		if (start.tracking && event.type === 'pointerup') {
-			const offset = (swipeOpen ? actionWidth : 0) - (event.clientX - start.x)
-			onSwipeOpenChange?.(offset > actionWidth / 2)
-		}
+		if (!start.tracking) return
+		cancelAnimationFrame(swipeFrame.current)
+		const row = event.currentTarget
+		const offset = (swipeOpen ? swipeDistance : 0) - (event.clientX - start.x)
+		const open = event.type === 'pointerup' ? offset > swipeDistance / 2 : swipeOpen
+		// Commit the snap target before releasing the temporary pointer offset.
+		row.toggleAttribute('data-open', open)
+		delete row.dataset.swiping
+		row.style.removeProperty('--swipe-x')
+		onSwipeOpenChange?.(open)
 	}
 
 	const deleteWork = () => {
@@ -141,7 +154,10 @@ export default function WorkItem({
 
 	const handleLinkClick = (e: React.MouseEvent) => {
 		const selection = window.getSelection()
-		if (isReorder || (e.detail > 0 && ignoreSwipeClick.current)) {
+		if (e.detail > 0 && ignoreSwipeClick.current) {
+			e.preventDefault()
+			e.stopPropagation()
+		} else if (isReorder) {
 			e.preventDefault()
 		} else if (swipeOpen) {
 			e.preventDefault()
@@ -152,8 +168,8 @@ export default function WorkItem({
 	}
 
 	const workIndex = place.works.indexOf(work) + 1
-	const copyable = isReorder || showTour ? undefined : 'select-text pointer-coarse:select-none!'
-	const rowClass = `flex min-w-0 flex-1 items-center gap-3 rounded-md [-webkit-touch-callout:none] ${isSolidView ? 'min-h-11 py-2' : 'min-h-14 py-2.5'}`
+	const copyable = isReorder || showTour ? undefined : 'select-text'
+	const rowClass = `flex min-w-0 flex-1 items-center gap-3 ${isSolidView ? 'min-h-12 py-2' : 'min-h-14 py-2.5'}`
 	const body = (
 		<>
 			<div className='min-w-0 flex-1'>
@@ -189,12 +205,14 @@ export default function WorkItem({
 		>
 			<div
 				ref={swipeStrip}
-				className={`relative flex items-center gap-2 ${isOverlay ? 'cursor-grabbing rounded-xl bg-white px-3 shadow-xl dark:bg-neutral-900' : ''} ${isReorder && !isDragging && !isOverlay ? 'animate-wiggle motion-reduce:animate-none!' : ''} ${canSwipe ? 'overflow-hidden' : ''}`}
+				className={`relative flex items-center gap-2 ${isOverlay ? 'cursor-grabbing rounded-xl bg-white px-3 shadow-xl dark:bg-neutral-900' : ''} ${canSwipe ? 'overflow-hidden' : ''}`}
 			>
 				{isOverlay ? <div className={rowClass}>{body}</div> : (
 					<Link
-						{...longPressEvents}
+						{...(!isReorder && longPressEvents)}
 						to={`${projectPath}/works/${place.id}/${work.id}`}
+						data-work-link=''
+						data-open={swipeOpen && canSwipe ? '' : undefined}
 						aria-label={work.name}
 						aria-description={`Позиция ${workIndex}`}
 						aria-keyshortcuts={canSwipe ? 'ArrowLeft Delete' : undefined}
@@ -202,7 +220,10 @@ export default function WorkItem({
 						onPointerDown={handleSwipeStart}
 						onPointerMove={handleSwipeMove}
 						onPointerUp={finishSwipe}
-						onPointerCancel={finishSwipe}
+						onPointerCancel={event => {
+							longPressEvents.onTouchCancel()
+							finishSwipe(event)
+						}}
 						onLostPointerCapture={event => {
 							if (event.target === event.currentTarget) finishSwipe(event)
 						}}
@@ -220,18 +241,19 @@ export default function WorkItem({
 						}}
 						tabIndex={isReorder ? -1 : undefined}
 						draggable={false}
-						className={`${rowClass} relative z-10 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset ${canSwipe ? 'touch-pan-y bg-slate-100 dark:bg-neutral-950' : ''} ${swipeOffset === null ? 'motion-safe:transition-transform motion-safe:duration-150' : ''}`}
-						style={revealDelete ? { transform: `translateX(-${swipeOffset ?? actionWidth}px)` } : undefined}
+						className={`${rowClass} no-touch-selection relative z-10 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset ${canSwipe ? 'work-swipe-row touch-pan-y bg-slate-100 dark:bg-neutral-950' : ''}`}
+						style={canSwipe ? { '--swipe-open-x': `${-swipeDistance}px` } as React.CSSProperties : undefined}
 					>
 						{body}
 					</Link>
 				)}
-				{revealDelete && (
+				{canSwipe && (
 					<button
 						type='button'
 						aria-label='Удалить работу'
 						title='Удалить работу'
 						disabled={!swipeOpen}
+						aria-hidden={!swipeOpen}
 						onClick={deleteWork}
 						onPointerDown={handleDeletePress}
 						onPointerMove={cancelMovedDeletePress}
@@ -243,10 +265,9 @@ export default function WorkItem({
 								swipeStrip.current?.querySelector('a')?.focus()
 							}
 						}}
-						className='absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 bg-red-700 px-2 text-xs font-semibold text-white hover:bg-red-800'
-						style={{ width: actionWidth }}
+						className='absolute top-0 right-0 bottom-0 my-auto flex h-12 w-25 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-2 text-sm font-semibold text-white hover:bg-red-800'
 					>
-						<Trash2 size={16} aria-hidden='true' />
+						<Trash2 size={20} aria-hidden='true' />
 						Удалить
 					</button>
 				)}
@@ -257,9 +278,9 @@ export default function WorkItem({
 						aria-label='Изменить порядок'
 						{...attributes}
 						{...listeners}
-						className='grid size-11 shrink-0 touch-none place-items-center rounded-xl bg-slate-200 hover:bg-slate-300 [-webkit-touch-callout:none] dark:bg-neutral-800 dark:hover:bg-neutral-700'
+						className='grid size-12 shrink-0 touch-none place-items-center rounded-xl bg-slate-200 hover:bg-slate-300 [-webkit-touch-callout:none] dark:bg-neutral-800 dark:hover:bg-neutral-700'
 					>
-						<Menu size={18} aria-hidden='true' />
+						<Menu size={22} aria-hidden='true' className='animate-wiggle motion-reduce:animate-none!' />
 					</button>
 				)}
 			</div>

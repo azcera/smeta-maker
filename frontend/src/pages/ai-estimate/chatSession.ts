@@ -1,10 +1,11 @@
 import { create } from 'zustand'
+import { nanoid } from 'nanoid'
 import { askAi, buildDraft, readEstimate } from './aiDraft'
-import type { AiReply, AiRequest, DraftOperation, Estimate, RateChoice, RoomPlan } from './aiDraft'
+import type { AiReply, AiRequest, DraftStep, Estimate, RateChoice, RoomPlan } from './aiDraft'
 import { trainingProjectId, useSmetaStore } from '../../store/smetaStore'
 
-type Message = AiRequest['history'][number] & { openEstimate?: boolean; catalog?: AiReply['catalog'] }
-type Pending = { base: Estimate; operations: DraftOperation[]; choices: Record<number, RateChoice> }
+type Message = AiRequest['history'][number] & { openEstimate?: boolean; catalog?: AiReply['catalog']; clarification?: AiReply['clarification'] }
+type Pending = { base: Estimate; operations: DraftStep[]; choices: Record<number, RateChoice> }
 type Chat = {
 	messages: Message[]
 	plans: RoomPlan[]
@@ -15,6 +16,7 @@ type Chat = {
 }
 
 const emptyChat: Chat = { messages: [], plans: [], pending: null, text: '', busy: false, error: '' }
+const staleDraftMessage = 'Смета изменилась после создания черновика. Отклоните черновик, чтобы продолжить работу с обновлённой сметой.'
 export const useAiChat = create<Chat>(() => emptyChat)
 const minutes = Number(import.meta.env.VITE_AI_CHAT_TTL_MINUTES)
 const ttl = Number.isFinite(minutes) && minutes > 0 ? Math.min(minutes * 60_000, 2_147_483_647) : 86_400_000
@@ -48,8 +50,15 @@ export function setChatText(text: string) {
 
 export function chooseRate(index: number, choice: RateChoice) {
 	touchChat()
-	const { pending } = useAiChat.getState()
-	if (pending) useAiChat.setState({ pending: { ...pending, choices: { ...pending.choices, [index]: choice } } })
+	const { pending, busy } = useAiChat.getState()
+	if (!pending || busy) return
+	const choices = { ...pending.choices, [index]: choice }
+	try {
+		buildDraft(pending.base, pending.operations, choices)
+		useAiChat.setState({ pending: { ...pending, choices }, error: '' })
+	} catch (error) {
+		useAiChat.setState({ error: error instanceof Error ? error.message : 'Не удалось изменить расценку.' })
+	}
 }
 
 export function discardDraft() {
@@ -87,44 +96,55 @@ function readReferenceEstimates(message: string): NonNullable<AiRequest['referen
 	})
 }
 
-export async function sendChatMessage() {
+export async function sendChatMessage(answer?: string) {
 	touchChat()
 	const { busy, messages, plans, text, pending } = useAiChat.getState()
-	const message = text.trim()
+	const message = (answer ?? text).trim()
 	if (!message || busy) return
 	const base = readEstimate()
+	if (pending && JSON.stringify(base) !== JSON.stringify(pending.base)) {
+		useAiChat.setState({ error: staleDraftMessage })
+		return
+	}
 	const controller = new AbortController()
 	active = controller
 	const next: Message[] = [...messages.slice(-58), { role: 'user', content: message }]
-	useAiChat.setState({ messages: next, text: '', busy: true, error: '' })
+	useAiChat.setState({ messages: next, text: answer ? text : '', busy: true, error: '' })
 	try {
 		const referenceEstimates = readReferenceEstimates(message)
+		const draft = pending && buildDraft(pending.base, pending.operations, pending.choices)
 		const result = await askAi({
 			message,
 			history: messages.slice(-12).map(({ role, content }) => ({ role, content })),
-			pendingDraft: pending ? JSON.stringify(pending.operations.map((operation, index) => {
-				if (operation.type !== 'addWork' && operation.type !== 'updateWork') return operation
-				const { rates, suggestedRate, ...work } = operation
-				const choice = pending.choices[index]
-				const catalogId = choice?.value ?? suggestedRate
-				const rate = rates?.find(item => String(item.id) === String(catalogId))
-				return { ...work, ...(rate && { catalogId: rate.id, name: rate.name, unit: rate.unit }), choice }
-			})).slice(0, 18000) : undefined,
 			plans: plans.map(({ name, width, length, height, openings }) => ({ name, width, length, height, openings })),
-			estimate: base,
+			estimate: draft ? draft.estimate : base,
+			draftContext: draft ? { unpricedWorkIds: [...draft.unpricedWorkIds] } : undefined,
 			referenceEstimates: referenceEstimates.length ? referenceEstimates : undefined
 		}, controller.signal)
 		if (active !== controller) return
-		const operations = result.operations
+		let nextPending = result.discardDraft ? null : pending
+		if (!result.discardDraft && result.operations.length) {
+			const operations = result.operations.map((operation, index): DraftStep => ({
+				...operation,
+				startsBatch: index === 0,
+				draftId: operation.type === 'addPlace' || operation.type === 'addWork' ? nanoid() : undefined
+			}))
+			nextPending = {
+				base: pending?.base ?? base,
+				operations: [...(pending?.operations ?? []), ...operations],
+				choices: pending?.choices ?? {}
+			}
+			buildDraft(nextPending.base, nextPending.operations, nextPending.choices)
+		}
 		useAiChat.setState({
-			messages: [...next, { role: 'assistant', content: result.message, catalog: result.catalog }],
+			messages: [...next, { role: 'assistant', content: result.message, catalog: result.catalog, clarification: result.clarification }],
 			plans: result.plans,
-			pending: operations.length ? { base, operations, choices: {} } : result.discardDraft ? null : pending,
+			pending: nextPending,
 			busy: false
 		})
 	} catch (error) {
 		if (active !== controller) return
-		useAiChat.setState({ messages, text: useAiChat.getState().text || message, busy: false, error: error instanceof Error ? error.message : 'Не удалось отправить запрос.' })
+		useAiChat.setState({ messages, text: useAiChat.getState().text || (answer ? '' : message), busy: false, error: error instanceof Error ? error.message : 'Не удалось отправить запрос.' })
 	} finally {
 		if (active === controller) active = undefined
 	}
@@ -135,7 +155,7 @@ export function applyDraft() {
 	const { pending, messages, busy } = useAiChat.getState()
 	if (!pending || busy) return
 	if (JSON.stringify(readEstimate()) !== JSON.stringify(pending.base)) {
-		useAiChat.setState({ pending: null, error: 'Смета изменилась после запроса. Попросите помощника обновить черновик.' })
+		useAiChat.setState({ error: staleDraftMessage })
 		return
 	}
 	try {

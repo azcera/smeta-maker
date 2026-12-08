@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import slugify from 'slugify'
-import { generateSmeta } from '../../../api/smetaApi'
+import { generateSmeta, type GeneratedSmeta } from '../../../api/smetaApi'
 import { useSmetaStore } from '../../../store/smetaStore'
 import type { ModalMessageType, Work } from '../../../types'
 
 export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 	const [saving, setSaving] = useState(false)
+	const [estimate, setEstimate] = useState<GeneratedSmeta | null>(null)
 	const {
 		objectName,
 		places,
@@ -48,7 +48,7 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 				}
 			})
 
-			const blob = await generateSmeta({
+			const generated = await generateSmeta({
 				object: objectName,
 				places: Object.fromEntries(worksByPlace),
 				includePlaceTotals,
@@ -57,28 +57,7 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 				trashCost: isTrashCost && trashCost !== 0 ? trashCost : undefined
 			})
 
-			const safeName = slugify(objectName, {
-				lower: true,
-				replacement: '_',
-				locale: 'ru',
-				strict: true
-			}).substring(0, 40)
-
-			const fileName = `smeta_${safeName || 'document'}.xlsx`
-
-			// Скачиваем именно XLSX, без дополнительного File и navigator.share
-			const url = URL.createObjectURL(blob)
-			const a = document.createElement('a')
-
-			a.href = url
-			a.download = fileName
-			a.style.display = 'none'
-
-			document.body.appendChild(a)
-			a.click()
-			a.remove()
-
-			setTimeout(() => URL.revokeObjectURL(url), 5000)
+			setEstimate(generated)
 		} catch (err) {
 			onError({
 				title: 'Ошибка',
@@ -89,5 +68,5 @@ export function useSmetaExport(onError: (msg: ModalMessageType) => void) {
 		}
 	}
 
-	return { handleSave, saving }
+	return { handleSave, saving, estimate, closePreview: () => setEstimate(null) }
 }
