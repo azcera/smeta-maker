@@ -50,7 +50,7 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 	const navigate = useNavigate()
 	const projectPath = useProjectPath()
 
-	const { addWork, updateWork, isDark, dbWorks, activeProjectId } =
+	const { addWork, updateWork, isDark, dbWorks, activeProjectId, showTour } =
 		useSmetaStore()
 
 	const quantityRef = useRef<HTMLInputElement>(null)
@@ -90,17 +90,17 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 	}, [isNew, isReplacing])
 
 	useEffect(() => {
-		if (step !== 'search' || isReplacing) return
+		if (step !== 'search' || isReplacing || (showTour && window.matchMedia('(pointer: coarse)').matches)) return
 		// только если поле реально в DOM; на iOS после navigate
 		// надёжнее фокусировать по клику «Новая работа», но delay помогает
 		const t = setTimeout(() => {
 			nameInputRef.current?.focus({ preventScroll: true })
 		}, 200)
 		return () => clearTimeout(t)
-	}, [step, isReplacing])
+	}, [step, isReplacing, showTour])
 
 	useEffect(() => {
-		if (step !== 'form' || (!isNew && window.matchMedia('(pointer: coarse)').matches)) return
+		if (step !== 'form' || ((showTour || !isNew) && window.matchMedia('(pointer: coarse)').matches)) return
 		const t = setTimeout(() => {
 			const el = quantityRef.current
 			if (!el) return
@@ -113,7 +113,7 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 			}
 		}, 100)
 		return () => clearTimeout(t)
-	}, [isNew, step])
+	}, [isNew, showTour, step])
 
 	const filtered = useMemo(() => {
 		const works = openedCategory === null
@@ -213,7 +213,6 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 					openedCategory={openedCategory}
 					onSelectCategory={category => openWorkStep({ category, query, useTrainingWorks, replacing: isReplacing })}
 					filteredWorks={filtered}
-					isDark={isDark}
 					currentPlaceName={placeName}
 					onBack={handleSearchBack}
 					onSelectWork={selectFromDb}

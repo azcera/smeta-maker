@@ -1,9 +1,12 @@
-import { ArrowLeft, ChevronRight, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { CatalogWorkRow } from '../../components/catalog/CatalogWorkRow'
+import { CategoryGrid } from '../../components/catalog/CategoryGrid'
+import { WorkSearchField } from '../../components/catalog/WorkSearchField'
+import { Header } from '../../components/layout/Header'
 import { useDesktopWorkspace } from '../../components/layout/workspaceMode'
+import { secondaryActionClass } from '../../components/ui/buttonStyles'
 import { useSmetaStore } from '../../store/smetaStore'
-import { useEscape } from '../../utils/hooks/useEscape'
 import { searchWorks } from '../edit-work/workSearch'
 
 function categoryName(category: string) {
@@ -24,7 +27,6 @@ export default function RatesPage() {
 	const projectId = desktop && typeof state?.projectId === 'string' && Object.hasOwn(projects, state.projectId) ? state.projectId : null
 	const backPath = category === null ? (projectId ? `/projects/${projectId}` : '/') : '/catalog/rates'
 	const backState = category === null ? null : state
-	useEscape(() => navigate(backPath, { state: backState }))
 	const query = params.get('q') ?? ''
 	const hasQuery = Boolean(query.trim())
 	const title = category ?? 'Расценки'
@@ -58,62 +60,29 @@ export default function RatesPage() {
 
 	return (
 		<main
-			className='workspace-page mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-4 px-4 lg:max-w-3xl'
-			style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
+			className='catalog-page workspace-page mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col'
 		>
-			<header className='flex items-center gap-2'>
-				<Link
-					to={backPath}
-					state={backState}
-					aria-label={category === null ? (projectId ? 'К смете' : 'К проектам') : 'К категориям'}
-					className='grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-neutral-800'
-				>
-					<ArrowLeft size={22} aria-hidden='true' />
-				</Link>
-				<h1 className='min-w-0 wrap-break-word text-xl font-bold'>{title}</h1>
-			</header>
-
-			<div className='relative'>
-				<Search size={20} className='pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500 dark:text-neutral-400' aria-hidden='true' />
-				<input
-					type='search'
-					aria-label='Поиск работ'
-					value={query}
-					onChange={event => setQuery(event.target.value)}
-					placeholder='Поиск по названию работы'
-					className='w-full rounded-xl border border-slate-200 bg-white py-3 pr-4 pl-11 text-base focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-900'
-				/>
-			</div>
+			<Header
+				title={title}
+				backLabel={category === null ? (projectId ? 'К смете' : 'К проектам') : 'К категориям'}
+				onBackClick={() => navigate(backPath, { state: backState })}
+				child={<WorkSearchField value={query} onChange={setQuery} />}
+			/>
 
 			<div
 				key={category}
-				className='app-scroll no-scrollbar min-h-0 flex-1 space-y-2'
-				style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
+				className='app-scroll min-h-0 flex-1 space-y-2 px-4 pt-1.5 pb-[calc(1rem+var(--app-safe-bottom))]'
 			>
 				{showCategories ? (
-					<ul className='space-y-2'>
-						{categories.map(name => (
-							<li key={name}>
-								<Link
-									to={{ pathname: '/catalog/rates/category', search: new URLSearchParams({ category: name }).toString() }}
-									state={state}
-									className='flex min-h-12 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
-								>
-									<span className='min-w-0 wrap-break-word'>{name}</span>
-									<ChevronRight size={20} aria-hidden='true' className='shrink-0' />
-								</Link>
-							</li>
-						))}
-					</ul>
+					<CategoryGrid categories={categories} linkFor={name => ({
+						to: { pathname: '/catalog/rates/category', search: new URLSearchParams({ category: name }).toString() },
+						state
+					})} />
 				) : (
-					<ul className='space-y-2'>
+					<ul className='enter-options space-y-2 pb-1'>
 						{visibleWorks.map(work => (
-							<li key={work.id} className='min-h-12 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900'>
-								<p className='text-sm font-medium'>{work.name}</p>
-								<p className='mt-1 text-xs text-slate-600 dark:text-neutral-400'>
-									{work.price.toLocaleString('ru-RU')} ₽ / {work.unit}
-									{category === null && ` · ${categoryName(work.category)}`}
-								</p>
+							<li key={work.id}>
+								<CatalogWorkRow work={work} showCategory={category === null} />
 							</li>
 						))}
 					</ul>
@@ -123,7 +92,7 @@ export default function RatesPage() {
 						<p role='status' className='text-sm text-slate-600 dark:text-neutral-400'>
 							{retrying ? 'Загружаем расценки…' : 'Расценки пока недоступны'}
 						</p>
-						<button type='button' disabled={retrying} onClick={() => void reload()} className='min-h-12 rounded-xl bg-gray-200 px-4 text-sm font-medium disabled:opacity-50 dark:bg-neutral-800'>
+						<button type='button' disabled={retrying} onClick={() => void reload()} className={secondaryActionClass}>
 							Повторить
 						</button>
 					</div>

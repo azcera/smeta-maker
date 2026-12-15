@@ -1,206 +1,364 @@
-import { driver } from 'driver.js'
-import 'driver.js/dist/driver.css'
-import '../tour.css'
-import { useEffect, useRef } from 'react'
+import { ArrowRight, CircleHelp, X } from 'lucide-react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { trainingProjectId, useSmetaStore } from '../store/smetaStore'
+import { TourPopover } from './TourPopover'
+import '../tour.css'
 
 const trainingPath = `/projects/${trainingProjectId}`
 const lastStep = 8
+const tourControl = 'button, a[href], input, select, textarea, summary, [role="separator"], [data-menu-backdrop]'
 
 interface Hint {
 	selector: string
 	title: string
 	description: string
-	side?: 'top' | 'right' | 'bottom'
 	next?: boolean
+	slot?: string
+	allowed?: string
 }
 
-function currentHint(step: number, desktop: boolean): Hint {
-	if (!desktop && (step === 4 || step === 5 || step === lastStep) && document.querySelector('#mobile-workspace-menu[hidden]')) {
+function currentHint(step: number, readyToSort: boolean): Hint {
+	if (step === 5 && document.getElementById('estimate-preview-title')) {
 		return {
+			selector: '#estimate-preview-title',
+			title: 'Смета готова',
+			description: 'Из предпросмотра можно скачать XLSX или поделиться сметой.',
+			allowed: '[aria-labelledby="estimate-preview-title"] header button',
+			next: true
+		}
+	}
+
+	const mobileMenu = document.getElementById('mobile-workspace-menu')
+	const menuSlot = mobileMenu?.dataset.open === 'true' ? 'menu-tour-slot' : undefined
+	if (step >= 4 && step <= 6) {
+		if (mobileMenu && !menuSlot) return {
 			selector: '#mobile-menu-button',
 			title: 'Откройте меню',
-			description: step === lastStep ? 'В меню находится список проектов.' :
-				step === 4 ? 'Здесь находится кнопка «Сформировать смету».' : 'Здесь находятся настройки проекта.'
+			description: 'Посмотрим, где искать проекты, формировать смету и менять настройки.'
+		}
+		if (document.querySelector('#workspace-projects:disabled')) return {
+			selector: '#workspace-menu-toggle',
+			title: 'Разверните меню',
+			description: 'В развёрнутом меню доступен список проектов.'
+		}
+	}
+
+	if (step === 1 || (step === 2 && !readyToSort)) {
+		const fields = document.getElementById('work-form-fields')
+		if (fields) {
+			const name = fields.querySelector<HTMLInputElement>('#work-name')
+			const count = fields.querySelector('#countInput:enabled')
+			return {
+				selector: !name?.value ? '#work-name' : count ? '#countInput' : '#work-price',
+				slot: 'work-form-tour-slot',
+				title: 'Заполните данные работы',
+				description: 'Проверьте количество и цену, затем нажмите «Добавить работу».',
+				allowed: '#editingPage'
+			}
+		}
+
+		if (document.querySelector('#categoriesToSelect, #worksToSelect')) return {
+			selector: ['#worksToSelect button', '#categoriesToSelect button', '#tour-work-search', '#work-manual-button']
+				.find(selector => document.querySelector(selector)) ?? '#work-manual-button',
+			slot: 'work-search-tour-slot',
+			title: 'Выберите работу',
+			description: 'Откройте категорию или найдите расценку по названию. Свою позицию можно создать вручную.',
+			allowed: '#categoriesToSelect, #worksToSelect, #tour-work-search, #work-manual-button, .workspace-page:has(#work-search-tour-slot) header button'
 		}
 	}
 
 	switch (step) {
 		case 0:
 			return document.querySelector('#placeModalInput') ? {
-				selector: '[role="dialog"]:has(#placeModalInput)',
+				selector: '#placeModalInput',
+				slot: 'place-tour-slot',
 				title: 'Назовите помещение',
-				description: 'Выберите готовое название или введите своё, затем нажмите «Добавить».'
+				description: 'Выберите готовое название или введите своё и нажмите «Добавить».'
 			} : {
 				selector: '#addPlaceButton',
 				title: 'Добавьте помещение',
-				description: 'Вы в учебном проекте. Нажмите «Помещение», чтобы начать смету.',
-				side: 'top'
+				description: 'Нажмите «Помещение», чтобы начать учебную смету.'
 			}
 		case 1:
-			if (document.querySelector('#editingPage')) return {
-				selector: '#editingPage',
-				title: 'Заполните данные работы',
-				description: 'Укажите объём, проверьте цену и нажмите «Добавить». Для своей позиции также задайте название и единицу измерения.',
-				side: 'top'
-			}
-			if (document.querySelector('#categoriesToSelect, #worksToSelect')) return {
-				selector: '#categoriesToSelect, #worksToSelect',
-				title: 'Выберите работу',
-				description: 'Откройте категорию и выберите расценку. Свою позицию можно добавить через «Создать вручную».',
-				side: 'top'
-			}
 			return {
 				selector: '#addWorkButton',
 				title: 'Добавьте работу',
-				description: 'Нажмите синюю кнопку «Работа» в нужном помещении.'
+				description: 'Нажмите «Работа» в нужном помещении.'
 			}
 		case 2:
-			return {
-				selector: '#firstWorkItem',
-				title: 'Работа появилась в смете',
-				description: desktop
-					? 'Нажмите на работу, чтобы изменить её. Чтобы поменять порядок, потяните за значок с полосками рядом с работой.'
-					: 'Нажмите на работу, чтобы изменить её. Сдвиньте строку влево, чтобы открыть удаление, или зажмите её, чтобы поменять порядок.',
-				next: true
+			return readyToSort ? {
+				selector: '[data-work-drag]',
+				slot: 'reorder-tour-slot',
+				title: 'Поменяйте работы местами',
+				description: 'Возьмитесь за полоски справа от работы и перетащите её выше или ниже соседней строки.',
+				allowed: '[data-work-drag]'
+			} : {
+				selector: '#addWorkButton',
+				title: 'Добавьте вторую работу',
+				description: 'Добавьте ещё одну позицию в это помещение, чтобы попробовать сортировку.'
 			}
 		case 3:
 			return {
 				selector: '#project-name-button',
 				title: 'Название проекта',
-				description: 'Нажмите на название или значок карандаша, чтобы переименовать проект прямо на странице.',
+				description: 'Нажмите на название, чтобы переименовать проект.',
 				next: true
 			}
 		case 4:
 			return {
-				selector: '#generate-estimate',
-				title: 'Сформируйте смету',
-				description: desktop
-					? 'Кнопка откроет готовую смету в рабочей области. Из неё можно скачать XLSX или поделиться файлом.'
-					: 'Кнопка в меню откроет готовую смету. Из неё можно скачать XLSX или поделиться файлом.',
-				side: desktop ? 'right' : 'top',
+				selector: '#workspace-projects',
+				slot: menuSlot,
+				title: 'Список проектов',
+				description: 'Здесь хранятся ваши сметы. В обычном режиме удерживайте строку проекта, чтобы открыть его действия.',
 				next: true
 			}
 		case 5:
 			return {
-				selector: '#settingsButton',
-				title: 'Настройки проекта',
-				description: 'Откройте настройки проекта по значку шестерёнки.',
-				side: desktop ? 'right' : 'bottom'
+				selector: '#generate-estimate',
+				slot: menuSlot,
+				title: 'Формирование сметы',
+				description: 'Кнопка «Экспорт» открывает предпросмотр с действиями «Скачать XLSX» и «Поделиться».',
+				next: true
 			}
 		case 6:
 			return {
-				selector: '#project-name-settings',
-				title: 'Параметры сметы',
-				description: 'Здесь тоже можно изменить название проекта. В настройках также доступны импорт XLSX, дополнительные расходы и итоги по помещениям.',
-				next: true
+				selector: '#settingsButton',
+				slot: menuSlot,
+				title: 'Откройте настройки проекта',
+				description: 'Нажмите «Настройки» в меню.'
 			}
 		case 7:
 			return {
-				selector: '#workspace-ai-link',
-				title: 'Чат с нейросетью',
-				description: 'На главной нейросеть может подготовить новый проект. Внутри проекта чат предлагает правки к его смете. Черновики сохраняются после вашего подтверждения.',
-				side: desktop ? 'right' : 'bottom',
-				next: true
+				selector: '#project-settings-page header button',
+				title: 'Параметры сметы',
+				description: 'Здесь доступны импорт XLSX, дополнительные расходы и итоги по помещениям. Вернитесь к смете стрелкой вверху.',
+				allowed: '#project-name-settings'
 			}
 		default:
-			return {
-				selector: '#workspace-projects',
-				title: 'Управление проектами',
-				description: desktop
-					? 'Нажмите правой кнопкой мыши на проект в списке, чтобы переименовать или удалить его. На сенсорном экране зажмите строку проекта.'
-					: 'Зажмите проект в списке, чтобы открыть действия «Переименовать» и «Удалить».',
-				side: desktop ? 'right' : 'bottom',
+			return document.getElementById('ai-chat-title') ? {
+				selector: '#ai-chat-title',
+				title: 'Чат с нейросетью',
+				description: 'Помощник предложит работы и подготовит черновик изменений к этой смете.',
+				allowed: '.workspace-page:has(#ai-chat-title) > form, button[title="История чатов"], button[aria-label="Новый чат"]',
 				next: true
+			} : {
+				selector: '#workspace-ai-link',
+				title: 'Чат с нейросетью',
+				description: 'Откройте помощника кнопкой со звёздочками в заголовке сметы.'
 			}
 	}
 }
 
-export default function InteractiveTour() {
-	const location = useLocation()
+export default function InteractiveTour({ onClosePreview }: { onClosePreview: () => void }) {
+	const { pathname, key } = useLocation()
 	const navigate = useNavigate()
 	const step = useSmetaStore(state => state.tourStep ?? 0)
-	const hasPlace = useSmetaStore(state => state.activeProjectId === trainingProjectId && state.places.length > 0)
-	const hasWork = useSmetaStore(state => state.activeProjectId === trainingProjectId && state.places.some(place => place.works.length))
+	const trainingOpen = useSmetaStore(state => state.activeProjectId === trainingProjectId)
+	const hasPlace = useSmetaStore(state => state.places.length > 0)
+	const hasWork = useSmetaStore(state => state.places.some(place => place.works.length))
+	const orderedWorks = useSmetaStore(state => state.places[0]?.works)
+	const order = orderedWorks?.map(work => work.id).join(',')
+	const readyToSort = (orderedWorks?.length ?? 0) >= 2
+	const originalOrder = useRef<string | undefined>(undefined)
+	const [view, setView] = useState<{ hint: Hint; target: HTMLElement | null; slot: HTMLElement | null; paused: boolean }>()
+	const titleId = useId()
+	const nextButton = useRef<HTMLButtonElement>(null)
+	const focusAfterNext = useRef(false)
 	const enteredTraining = useRef(false)
+	const previousRoute = useRef(key)
+	const inTraining = pathname === trainingPath || pathname.startsWith(trainingPath + '/')
 
-	useEffect(() => {
-		const { setTourStep, setShowTour, setIsTourCompleted } = useSmetaStore.getState()
-		const inTraining = location.pathname === trainingPath || location.pathname.startsWith(trainingPath + '/')
-		const atStartPage = location.pathname === '/' && step >= 7
+	function finish() {
+		const { setTourStep, setShowTour, setIsTourCompleted, setIsReorder } = useSmetaStore.getState()
+		setIsReorder(false)
+		setIsTourCompleted(true)
+		setTourStep(null)
+		setShowTour(false)
+		if (inTraining) navigate('/', { replace: true })
+	}
 
-		function finish() {
-			setIsTourCompleted(true)
-			setTourStep(null)
-			setShowTour(false)
-			if (inTraining) navigate('/', { replace: true })
-		}
-
-		if (!inTraining && !atStartPage) {
-			if (enteredTraining.current) finish()
+	useLayoutEffect(() => {
+		const { setTourStep, setShowTour, setIsTourCompleted, setIsReorder } = useSmetaStore.getState()
+		const routeChanged = previousRoute.current !== key
+		previousRoute.current = key
+		if (!inTraining) {
+			if (enteredTraining.current && (routeChanged || step !== 0)) {
+				setIsReorder(false)
+				setIsTourCompleted(true)
+				setTourStep(null)
+				setShowTour(false)
+			}
 			return
 		}
 		if (inTraining) enteredTraining.current = true
-		if (step === 0 && hasPlace) return setTourStep(1)
-		if (step === 1 && hasWork && location.pathname === trainingPath) return setTourStep(2)
-		if (step === 5 && location.pathname === trainingPath + '/settings') return setTourStep(6)
+		if (inTraining && trainingOpen) {
+			if (step > 0 && !hasPlace) return setTourStep(0)
+			if (step > 1 && !hasWork) return setTourStep(1)
+			if (step === 0 && hasPlace) return setTourStep(1)
+			if (step === 1 && hasWork && pathname === trainingPath) return setTourStep(2)
+		}
+		if (step === 2 && readyToSort && pathname === trainingPath) {
+			originalOrder.current ??= order
+			if (order !== originalOrder.current) {
+				setIsReorder(false)
+				return setTourStep(3)
+			}
+			setIsReorder(true)
+		} else {
+			originalOrder.current = undefined
+		}
+		if (step === 6 && pathname === trainingPath + '/settings') return setTourStep(7)
+		if (step === 7 && pathname === trainingPath) return setTourStep(8)
 
-		let leaving = false
-		let target: Element | null = null
-		const tour = driver({
-			animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-			duration: 150,
-			stagePadding: 5,
-			stageRadius: 12,
-			overlayClickBehavior: 'none',
-			overlayOpacity: 0.6,
-			popoverClass: 'smeta-tour-popover',
-			closeBtnLabel: 'Закрыть обучение',
-			onDestroyed: () => { if (!leaving) finish() }
-		})
-
-		function renderHint() {
-			const hint = currentHint(step, Boolean(document.querySelector('.workspace-content')))
-			const element = document.querySelector(hint.selector)
-			if (!element || element === target) return
-			target = element
-			tour.highlight({
-				element,
-				disableActiveInteraction: hint.next,
-				popover: {
-					title: hint.title,
-					description: hint.description,
-					side: hint.side ?? 'bottom',
-					showButtons: hint.next ? ['next', 'close'] : ['close'],
-					nextBtnText: step === lastStep ? 'Готово' : 'Далее',
-					onNextClick: () => {
-						if (!hint.next) return
-						if (step === lastStep) {
-							tour.destroy()
-							return
-						}
-						setTourStep(step + 1)
-						if (step === 6) navigate('/', { replace: true })
-					}
-				}
-			})
+		let target: HTMLElement | null = null
+		let slot: HTMLElement | null = null
+		let previousTitle: string | undefined
+		let paused = false
+		const blocked = new Map<Element, string | null>()
+		function unlock(control: Element, tabIndex: string | null) {
+			control.removeAttribute('data-tour-blocked')
+			if (control.getAttribute('tabindex') !== '-1') return
+			if (tabIndex === null) control.removeAttribute('tabindex')
+			else control.setAttribute('tabindex', tabIndex)
 		}
 
-		renderHint()
-		const observer = new MutationObserver(renderHint)
-		observer.observe(document.getElementById('root') ?? document.body, {
+		function lockControls(hint: Hint) {
+			const allowed = hint.allowed ? `${hint.selector}, ${hint.allowed}` : hint.selector
+			const dialogs = document.querySelectorAll('.app-modal, dialog[open]')
+			const dialog = dialogs[dialogs.length - 1]
+			const nextBlocked = new Set(Array.from(document.querySelectorAll(tourControl)).filter(control =>
+				!control.closest('.tour-card') && (dialog ? !dialog.contains(control) : !control.closest(allowed))
+			))
+			for (const [control, tabIndex] of blocked) {
+				if (nextBlocked.has(control)) continue
+				unlock(control, tabIndex)
+				blocked.delete(control)
+			}
+			for (const control of nextBlocked) {
+				if (blocked.has(control)) continue
+				blocked.set(control, control.getAttribute('tabindex'))
+				control.setAttribute('data-tour-blocked', '')
+				control.setAttribute('tabindex', '-1')
+			}
+		}
+
+		function blockAction(event: Event) {
+			if (event instanceof KeyboardEvent && (event.key === 'Tab' || event.key === 'Escape' || event.ctrlKey || event.metaKey)) return
+			if (!(event.target instanceof Element) || !event.target.closest('[data-tour-blocked]')) return
+			event.preventDefault()
+			event.stopPropagation()
+		}
+
+		function syncHint() {
+			const hint = currentHint(step, readyToSort)
+			lockControls(hint)
+			const nextSlot = hint.slot ? document.getElementById(hint.slot) : null
+			const active = document.activeElement
+			const editing = active instanceof HTMLElement && active.matches('input:not([type="hidden"]), select')
+				&& nextSlot?.parentElement?.contains(active)
+			const element = editing ? active : document.querySelector(hint.selector)
+			const nextTarget = element instanceof HTMLElement && !element.closest('[hidden], .hidden, [inert]') ? element : null
+			const nextPaused = !nextSlot?.closest('.app-modal') && Boolean(document.querySelector('.app-modal, dialog[open]'))
+			if (nextTarget === target && nextSlot === slot && hint.title === previousTitle && nextPaused === paused) return
+
+			target?.removeAttribute('data-tour-highlight')
+			target = nextTarget
+			slot = nextSlot
+			previousTitle = hint.title
+			paused = nextPaused
+			if (!paused) target?.setAttribute('data-tour-highlight', slot ? 'inline' : 'popover')
+			setView({ hint, target, slot, paused })
+		}
+
+		syncHint()
+		let frame = 0
+		function syncAfterFocus() {
+			cancelAnimationFrame(frame)
+			frame = requestAnimationFrame(syncHint)
+		}
+		const observer = new MutationObserver(syncHint)
+		observer.observe(document.body, {
 			childList: true,
 			subtree: true,
 			attributes: true,
-			attributeFilter: ['hidden']
+			attributeFilter: ['hidden', 'disabled', 'class', 'data-open', 'open', 'inert']
 		})
+		const events = ['click', 'auxclick', 'pointerdown', 'keydown', 'contextmenu']
+		for (const event of events) document.addEventListener(event, blockAction, true)
+		document.addEventListener('focusin', syncAfterFocus)
+		document.addEventListener('focusout', syncAfterFocus)
 		return () => {
+			cancelAnimationFrame(frame)
 			observer.disconnect()
-			leaving = true
-			if (tour.isActive()) tour.destroy()
+			document.removeEventListener('focusin', syncAfterFocus)
+			document.removeEventListener('focusout', syncAfterFocus)
+			for (const event of events) document.removeEventListener(event, blockAction, true)
+			for (const [control, tabIndex] of blocked) unlock(control, tabIndex)
+			target?.removeAttribute('data-tour-highlight')
 		}
-	}, [hasPlace, hasWork, location.key, location.pathname, navigate, step])
+	}, [hasPlace, hasWork, inTraining, key, order, pathname, readyToSort, step, trainingOpen])
 
-	return null
+	useLayoutEffect(() => {
+		const target = view?.target
+		if (!target || view.paused) return
+		if (focusAfterNext.current) {
+			focusAfterNext.current = false
+			if (document.activeElement === document.body || document.activeElement === nextButton.current ||
+				document.activeElement?.hasAttribute('data-tour-blocked')) {
+				const element = view.hint.next ? nextButton.current : target
+				element?.focus({ preventScroll: true })
+			}
+		}
+		if (document.activeElement?.matches('input, select, textarea')) return
+		if (!view.slot || view.slot.id === 'menu-tour-slot') {
+			const scroller = target.closest('.app-scroll')
+			if (scroller) {
+				const visible = scroller.getBoundingClientRect()
+				const bounds = target.getBoundingClientRect()
+				if (bounds.top < visible.top || bounds.bottom > visible.bottom) {
+					target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+				}
+			}
+		}
+	}, [view])
+
+	if (!view || view.paused || !inTraining) return null
+
+	const { hint, target, slot } = view
+	const canContinue = hint.next && target
+	const card = (
+		<aside className={`tour-card${slot ? ' tour-card-inline' : ''}`} aria-labelledby={titleId}>
+			<div className='tour-step'>
+				<CircleHelp size={15} aria-hidden='true' />
+				<span>Обучение · {step + 1} из {lastStep + 1}</span>
+			</div>
+			<button type='button' aria-label='Закрыть обучение' className='tour-close' onClick={finish}>
+				<X size={18} aria-hidden='true' />
+			</button>
+			<div className='tour-copy' aria-live='polite'>
+				<h2 id={titleId}>{hint.title}</h2>
+				<p>{hint.description}</p>
+			</div>
+			{(canContinue || (!target && !slot)) && (
+				<div className='tour-actions'>
+					<button type='button' ref={nextButton} className='tour-next' onClick={event => {
+						if (canContinue) {
+							if (step === lastStep) return finish()
+							focusAfterNext.current = event.detail === 0
+							if (step === 5 && document.getElementById('estimate-preview-title')) onClosePreview()
+							useSmetaStore.getState().setTourStep(step + 1)
+							return
+						}
+						navigate(step === 7 ? trainingPath + '/settings' : trainingPath)
+					}}>
+						{!canContinue ? 'К шагу' : step === lastStep ? 'Готово' : 'Далее'}
+						<ArrowRight size={16} aria-hidden='true' />
+					</button>
+				</div>
+			)}
+		</aside>
+	)
+	return slot ? createPortal(card, slot) : <TourPopover target={target}>{card}</TourPopover>
 }

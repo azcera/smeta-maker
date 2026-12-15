@@ -278,6 +278,7 @@ export default function WorkItem({
 						{...attributes}
 						{...listeners}
 						aria-label='Изменить порядок'
+						data-work-drag=''
 						title='Изменить порядок'
 						className='grid size-12 shrink-0 cursor-grab touch-none place-items-center rounded-xl bg-slate-200 hover:bg-slate-300 [-webkit-touch-callout:none] dark:bg-neutral-800 dark:hover:bg-neutral-700'
 					>

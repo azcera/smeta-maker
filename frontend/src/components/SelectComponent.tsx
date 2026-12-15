@@ -88,7 +88,6 @@ export function SelectComponent({
 				<select
 					aria-label={name}
 					disabled={disabled}
-					size={8}
 					value={value ?? ''}
 					onChange={e => setValue(e.target.value)}
 					onFocus={() => setIsOpen(true)}
@@ -134,39 +133,37 @@ export function SelectComponent({
 	return (
 		<div
 			ref={containerRef}
-			className={
-				className ??
-				`${themeClasses} py-1 relative flex p-1 justify-center items-center rounded-lg cursor-pointer select-none max-w-full text-base overflow-visible`
-			}
+			className={`${className ?? `${themeClasses} p-1 rounded-lg select-none max-w-full text-base`} flex flex-col`}
 		>
-			<button
-				ref={triggerRef}
-				type='button'
-				disabled={disabled}
-				aria-label={`${name}: ${selected?.name ?? placeholder}`}
-				aria-expanded={isOpen && !disabled}
-				onClick={() => setIsOpen(prev => !prev)}
-				className={
-					buttonClassName ??
-					`${themeClasses} min-h-12 w-full flex items-center justify-between pr-10 pl-2  rounded-md truncate text-left`
-				}
-			>
-				<span className='truncate'>{selected?.name ?? placeholder}</span>
-			</button>
+			<div className='relative w-full'>
+				<button
+					ref={triggerRef}
+					type='button'
+					disabled={disabled}
+					aria-label={`${name}: ${selected?.name ?? placeholder}`}
+					aria-expanded={isOpen && !disabled}
+					onClick={() => setIsOpen(prev => !prev)}
+					className={
+						buttonClassName ??
+						`${themeClasses} min-h-12 w-full flex items-center justify-between pr-10 pl-2  rounded-md truncate text-left`
+					}
+				>
+					<span className='truncate'>{selected?.name ?? placeholder}</span>
+				</button>
 
-			<ChevronDown
-				className={`
-          w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none
-          transition-transform duration-200
-          ${isOpen ? 'rotate-180' : 'rotate-0'}
-        `}
-			/>
+				<ChevronDown
+					className={`
+	          w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none
+	          transition-transform duration-200
+	          ${isOpen ? 'rotate-180' : 'rotate-0'}
+	        `}
+				/>
+			</div>
 
 			{isOpen && !disabled && (
 				<ul
 					className={`
-            absolute top-full left-0 right-0 mt-1 z-50
-            max-h-60 overflow-y-auto rounded-md shadow-lg border
+            enter-options mt-1 w-full max-h-48 overflow-y-auto overscroll-contain rounded-xl border
             ${isDark ? 'bg-neutral-800 border-neutral-700' : 'bg-white border-slate-200'}
           `}
 				>

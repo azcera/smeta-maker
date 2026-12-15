@@ -1,20 +1,24 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type TouchEvent } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { GeneratedSmeta } from '../../api/smetaApi'
 import { EstimatePreview } from '../../pages/home/components/EstimatePreview'
 import { useSmetaExport } from '../../pages/home/hooks/useSmetaExport'
 import { WorkspaceExportContext } from '../../pages/home/hooks/useWorkspaceExport'
 import type { ModalMessageType } from '../../types'
+import { useSmetaStore } from '../../store/smetaStore'
 import Modal from '../Modal'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 import { MobileMenuContext, useWorkspaceMode, WorkspaceContext } from './workspaceMode'
 
+const InteractiveTour = lazy(() => import('../InteractiveTour'))
+
 export default function Layout() {
 	const mode = useWorkspaceMode()
+	const showTour = useSmetaStore(state => state.showTour)
 	const location = useLocation()
 	const navigate = useNavigate()
 	const exportRequest = useRef<symbol | null>(null)
+	const drawerGesture = useRef<{ id: number; x: number; y: number; open: boolean } | null>(null)
 	const [estimate, setEstimate] = useState<GeneratedSmeta | null>(null)
 	const [error, setError] = useState<(ModalMessageType & { projectPath: string }) | null>(null)
 	const { handleSave, saving } = useSmetaExport()
@@ -39,13 +43,22 @@ export default function Layout() {
 		const request = Symbol()
 		exportRequest.current = request
 		void handleSave(
-			generated => { if (exportRequest.current === request) setEstimate(generated) },
+			generated => {
+				if (exportRequest.current !== request) return
+				setEstimate(generated)
+				setDrawerLocation(null)
+			},
 			message => { if (exportRequest.current === request) setError({ ...message, projectPath }) }
 		)
 	}
 
 	function closePreview() {
 		setEstimate(null)
+		const { showTour, tourStep } = useSmetaStore.getState()
+		if (showTour && tourStep === 5 && mode !== 'dock') {
+			setDrawerLocation(location.key)
+			return
+		}
 		requestAnimationFrame(() => document.getElementById(desktop ? 'generate-estimate' : 'mobile-menu-button')?.focus({ preventScroll: true }))
 	}
 
@@ -60,24 +73,65 @@ export default function Layout() {
 		}
 	}
 
+	function startDrawerGesture(event: TouchEvent) {
+		drawerGesture.current = null
+		if (desktop || showTour || event.touches.length !== 1 || !(event.target instanceof Element) ||
+			document.querySelector('.app-modal, dialog[open]') ||
+			event.target.closest('input, textarea, select, [contenteditable], [data-work-id]')) return
+
+		const touch = event.touches[0]
+		if (drawerOpen ? !event.target.closest('.mobile-drawer') : touch.clientX < 12 || touch.clientX > 34) return
+		drawerGesture.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY, open: drawerOpen }
+	}
+
+	function trackDrawerGesture(event: TouchEvent) {
+		const start = drawerGesture.current
+		if (!start) return
+		const touch = event.touches[0]
+		if (event.touches.length !== 1 || touch.identifier !== start.id ||
+			(Math.abs(touch.clientY - start.y) > 16 && Math.abs(touch.clientY - start.y) > Math.abs(touch.clientX - start.x))) {
+			drawerGesture.current = null
+		}
+	}
+
+	function finishDrawerGesture(event: TouchEvent) {
+		const start = drawerGesture.current
+		drawerGesture.current = null
+		if (!start || start.open !== drawerOpen) return
+		const touch = Array.from(event.changedTouches).find(item => item.identifier === start.id)
+		if (!touch) return
+		const dx = touch.clientX - start.x
+		const dy = touch.clientY - start.y
+		if ((start.open ? -dx : dx) > Math.max(54, 1.5 * Math.abs(dy))) changeDrawer(!start.open)
+	}
+
 	return (
 		<WorkspaceContext.Provider value={desktop}>
 			<WorkspaceExportContext.Provider value={{ save, saving }}>
-				<div className={`relative flex h-full w-full flex-1 overflow-hidden bg-slate-100 text-slate-900 dark:bg-neutral-950 dark:text-white ${desktop ? 'isolate' : ''}`}>
-					<WorkspaceSidebar
-						docked={mode === 'dock'}
-						mobile={!desktop}
-						drawerOpen={drawerOpen}
-						onDrawerChange={changeDrawer}
-					/>
-					<div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${desktop ? 'workspace-content' : 'isolate'}`} inert={drawerOpen}>
-						<MobileMenuContext.Provider value={desktop ? null : { open: () => changeDrawer(true), expanded: drawerOpen }}>
-							<div className={estimate ? 'hidden' : 'contents'}><Outlet /></div>
-						</MobileMenuContext.Provider>
-						{estimate && <EstimatePreview estimate={estimate} onClose={closePreview} />}
+				<div className='flex h-full flex-col bg-slate-100 text-slate-900 dark:bg-neutral-950 dark:text-white'>
+					<div
+						className={`relative flex min-h-0 w-full flex-1 overflow-hidden ${desktop ? 'isolate' : ''}`}
+						onTouchStart={startDrawerGesture}
+						onTouchMove={trackDrawerGesture}
+						onTouchEnd={finishDrawerGesture}
+						onTouchCancel={() => { drawerGesture.current = null }}
+					>
+						<WorkspaceSidebar
+							docked={mode === 'dock'}
+							mobile={!desktop}
+							drawerOpen={drawerOpen}
+							onDrawerChange={changeDrawer}
+						/>
+						<div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${desktop ? 'workspace-content' : 'isolate'}`} inert={drawerOpen}>
+							<MobileMenuContext.Provider value={desktop ? null : { open: () => changeDrawer(true), expanded: drawerOpen }}>
+								<div className={estimate ? 'hidden' : 'contents'}><Outlet /></div>
+							</MobileMenuContext.Provider>
+							{estimate && <EstimatePreview estimate={estimate} onClose={closePreview} />}
+						</div>
 					</div>
+					{showTour && <Suspense fallback={null}><InteractiveTour onClosePreview={closePreview} /></Suspense>}
 				</div>
-				{error && createPortal(
+				{error && (
 					<Modal
 						isOpen
 						title={error.title}
@@ -87,8 +141,7 @@ export default function Layout() {
 							setError(null)
 							navigate(`${error.projectPath}/settings?focus=true`)
 						} } }}
-					/>,
-					document.body
+					/>
 				)}
 			</WorkspaceExportContext.Provider>
 		</WorkspaceContext.Provider>

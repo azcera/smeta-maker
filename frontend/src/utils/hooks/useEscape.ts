@@ -5,7 +5,7 @@ const handlers = new Map<() => void, number>()
 
 function handleEscape(event: KeyboardEvent) {
 	if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
-		document.querySelector(':modal, .driver-active')) return
+		document.querySelector(':modal')) return
 
 	let top: (() => void) | undefined
 	let priority = -1

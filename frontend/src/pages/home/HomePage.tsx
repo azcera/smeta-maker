@@ -8,6 +8,7 @@ import { AiChatLink } from '../../components/AiChatLink'
 import { MobileMenuButton } from '../../components/layout/MobileMenuButton'
 import { useDesktopWorkspace } from '../../components/layout/workspaceMode'
 import PlaceModal from '../../components/PlaceModal'
+import { controlClass, secondaryActionClass } from '../../components/ui/buttonStyles'
 import { useSmetaStore } from '../../store/smetaStore'
 import type { Place } from '../../types'
 import { useEscape } from '../../utils/hooks/useEscape'
@@ -52,7 +53,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 	useEscape(() => {
 		if (isReorder) setIsReorder(false)
 		else navigate('/')
-	}, !draft)
+	}, !draft && !showTour)
 
 	useEffect(() => {
 		document.title = draft ? 'Сметовик | Новый проект' : 'Сметовик | Смета'
@@ -108,7 +109,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 							id='project-name-button'
 							type='button'
 							title='Переименовать проект'
-							className='flex max-w-full items-center gap-2 rounded-xl px-1 text-left hover:text-blue-700 dark:hover:text-blue-400'
+							className={`${controlClass} flex max-w-full items-center gap-2 rounded-xl px-1 text-left hover:text-blue-700 dark:hover:text-blue-400`}
 							onClick={() => setShowNameDialog(true)}
 						>
 							<span className='truncate'>{objectName.trim() || 'Смета'}</span>
@@ -117,10 +118,9 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 						</button>
 					)}
 				</h1>
-				{!desktop && (
-					<AiChatLink to={draft ? '/ai' : `${projectPath}/settings/ai`} onClick={() => setIsReorder(false)} />
-				)}
+				<AiChatLink to={draft ? '/ai' : `${projectPath}/settings/ai`} onClick={() => setIsReorder(false)} />
 			</header>
+			{!draft && <div id='reorder-tour-slot' className='tour-slot mx-4 empty:hidden' />}
 			<div
 				ref={scrollContainerRef}
 				onScroll={handleScroll}
@@ -137,7 +137,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 					type='button'
 					aria-label='Добавить помещение'
 					onClick={() => draft ? setShowNameDialog(true) : setShowAddPlace(true)}
-					className='flex min-h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 font-semibold hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800'
+					className={`${secondaryActionClass} w-full shrink-0 border-dashed`}
 				>
 					<Plus size={22} aria-hidden='true' />
 					Помещение

@@ -49,6 +49,7 @@ button:is(:disabled, [aria-disabled='true']) {
 }
 
 html {
+	--app-safe-bottom: env(safe-area-inset-bottom, 0px);
 	background-color: var(--color-slate-100);
 	color-scheme: light;
 	-webkit-text-size-adjust: 100%;
@@ -66,18 +67,201 @@ html.dark {
 }
 
 html,
-body,
-:root {
+body {
 	margin: 0;
 	height: 100%;
-	min-height: 100dvh; /* или 100vh */
-	overflow: hidden; /* ← убираем скролл с body */
+	overflow: hidden;
+	overscroll-behavior: none;
 }
 
 #root {
-	/* если у тебя есть корневой div */
-	height: 100%;
+	position: fixed;
+	inset-inline: 0;
+	top: var(--app-top, 0px);
+	height: var(--app-height, 100dvh);
 	overflow: hidden;
+}
+
+:root[data-keyboard] {
+	--app-safe-bottom: 0px;
+}
+
+.app-header {
+	padding-block: calc(0.75rem + env(safe-area-inset-top, 0px)) 0.75rem;
+}
+
+.app-header-content {
+	gap: 0.75rem;
+}
+
+:root[data-keyboard] .app-header {
+	padding-block: max(0.375rem, env(safe-area-inset-top, 0px)) 0.375rem;
+}
+
+:root[data-keyboard] .app-header-content {
+	gap: 0.375rem;
+}
+
+.app-bottom-bar {
+	padding: 0.75rem max(1rem, env(safe-area-inset-right, 0px))
+		calc(0.75rem + var(--app-safe-bottom)) max(1rem, env(safe-area-inset-left, 0px));
+}
+
+:root[data-keyboard] .app-bottom-bar {
+	padding-block: 0.375rem;
+}
+
+:root[data-keyboard] .login-shell {
+	height: 100%;
+	grid-template-rows: minmax(0, 1fr);
+	padding-block: 0.375rem;
+}
+
+:root[data-keyboard] .login-form {
+	display: flex;
+	height: 100%;
+	flex-direction: column;
+	padding-block: 0.75rem;
+}
+
+:root[data-keyboard] .login-fields {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+:root[data-keyboard] .login-submit {
+	margin-top: 0.5rem;
+}
+
+.app-modal {
+	top: var(--app-top, 0px);
+	height: var(--app-height, 100dvh);
+	padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+	padding-bottom: max(0.75rem, var(--app-safe-bottom));
+}
+
+.place-modal-viewport {
+	container: place-modal / size;
+}
+
+@container place-modal (max-height: 460px) {
+	.place-presets-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.place-preset {
+		justify-content: center;
+		padding-inline: 0;
+	}
+
+	.place-presets-heading,
+	.place-preset-label {
+		display: none;
+	}
+}
+
+html:has(.app-modal) .app-scroll:not(.app-modal *),
+html:has(.chat-history-dialog[open]) .app-scroll:not(.chat-history-dialog *) {
+	overflow-y: hidden;
+	touch-action: none;
+}
+
+.mobile-drawer {
+	visibility: hidden;
+	pointer-events: none;
+	transform: translateX(-100%);
+}
+
+.mobile-drawer[data-open='true'] {
+	visibility: visible;
+	pointer-events: auto;
+	transform: translateX(0);
+}
+
+.catalog-category-grid {
+	container-type: inline-size;
+}
+
+.catalog-category-grid > ul {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.5rem;
+	padding: 0.375rem 0.25rem;
+}
+
+@container (min-width: 34rem) {
+	.catalog-category-grid > ul {
+		grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+		gap: 0.75rem;
+	}
+}
+
+.chat-history-dialog {
+	position: fixed;
+	inset: auto;
+	top: calc(var(--app-top, 0px) + var(--app-height, 100dvh) / 2);
+	left: 50%;
+	margin: 0;
+	width: min(28rem, calc(100% - 2rem));
+	max-height: min(32rem, calc(var(--app-height, 100dvh) - 2rem));
+	translate: -50% -50%;
+}
+
+.chat-history-dialog[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.chat-history-dialog::backdrop {
+	background: rgb(3 7 18 / 62%);
+	backdrop-filter: blur(5px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.ui-control {
+		transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, translate 150ms ease;
+	}
+
+	.ui-control:active:not(:disabled) {
+		translate: 0 1px;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.catalog-category-grid .ui-control:hover:not(:active) {
+			translate: 0 -2px;
+		}
+	}
+
+	.chat-history-dialog[open] {
+		animation: enter-options 170ms ease-out both;
+	}
+
+	.mobile-drawer {
+		transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 260ms;
+	}
+
+	.mobile-drawer[data-open='true'] {
+		transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+	}
+
+	.enter-fade {
+		animation: enter-fade 140ms ease-out both;
+	}
+
+	@keyframes enter-fade {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+
+	.enter-options {
+		animation: enter-options 170ms ease-out both;
+	}
+
+	@keyframes enter-options {
+		from { opacity: 0; transform: translateY(4px); }
+	}
 }
 
 .app-scroll {
@@ -88,7 +272,7 @@ body,
 	min-height: 0;
 }
 
-.workspace-content .workspace-page {
+.workspace-content .workspace-page:not(.catalog-page) {
 	max-width: none;
 }
 

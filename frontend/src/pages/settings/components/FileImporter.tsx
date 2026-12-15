@@ -1,4 +1,5 @@
 import type { ChangeEvent, RefObject } from 'react'
+import { primaryActionClass } from '../../../components/ui/buttonStyles'
 
 interface FileImporterProps {
 	fileInputRef: RefObject<HTMLInputElement | null>
@@ -6,7 +7,6 @@ interface FileImporterProps {
 	importedTable: string | null
 	error: string | null
 	onFileChange: (e: ChangeEvent<HTMLInputElement>) => void
-	isDark: boolean
 }
 
 export function FileImporter({
@@ -14,8 +14,7 @@ export function FileImporter({
 	loading,
 	importedTable,
 	error,
-	onFileChange,
-	isDark
+	onFileChange
 }: FileImporterProps) {
 	return (
 		<div>
@@ -27,13 +26,10 @@ export function FileImporter({
 				className='hidden'
 			/>
 			<button
+				type='button'
 				onClick={() => fileInputRef.current?.click()}
 				disabled={loading}
-				className={` select-none w-full px-3 py-3 wrap-anywhere rounded-xl border border-dashed text-sm cursor-pointer transition-colors ${
-					isDark
-						? 'border-neutral-700 text-neutral-400 hover:bg-neutral-900'
-						: 'border-slate-300 text-slate-500 hover:bg-slate-50'
-				}`}
+				className={`${primaryActionClass} w-full py-3 wrap-anywhere`}
 			>
 				{loading
 					? 'Загрузка...'

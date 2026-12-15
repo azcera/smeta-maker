@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AiChatLink } from '../../components/AiChatLink'
 import { MobileMenuButton } from '../../components/layout/MobileMenuButton'
+import { controlClass, fieldClass, primaryActionClass, secondaryActionClass, surfaceClass, surfaceHoverClass } from '../../components/ui/buttonStyles'
 import { useSmetaStore } from '../../store/smetaStore'
 import { useEscape } from '../../utils/hooks/useEscape'
 import { ProjectLink } from './ProjectLink'
@@ -41,7 +42,7 @@ export default function ProjectsPage() {
 
 			<Link
 				to='/catalog/rates'
-				className='flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gray-200 px-4 font-semibold text-slate-800 hover:bg-gray-300 dark:bg-neutral-800 dark:text-white dark:hover:bg-neutral-700'
+				className={`${secondaryActionClass} w-full`}
 			>
 				<List size={20} aria-hidden='true' />
 				Расценки
@@ -49,7 +50,7 @@ export default function ProjectsPage() {
 
 			{creating ? (
 				<form
-					className='space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900'
+					className={`${surfaceClass} enter-options space-y-3 rounded-2xl p-4`}
 					onSubmit={event => {
 						event.preventDefault()
 						if (name.trim()) navigate(`/projects/${createProject(name.trim())}`)
@@ -64,13 +65,13 @@ export default function ProjectsPage() {
 						value={name}
 						onChange={event => setName(event.target.value)}
 						placeholder='Например, квартира на Ленина'
-						className='w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-800'
+						className={fieldClass}
 					/>
 					<div className='flex gap-3'>
 						<button
 							type='submit'
 							disabled={!name.trim()}
-							className='min-h-12 flex-1 cursor-pointer rounded-xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+							className={`${primaryActionClass} flex-1`}
 						>
 							Создать
 						</button>
@@ -80,7 +81,7 @@ export default function ProjectsPage() {
 								setCreating(false)
 								setName('')
 							}}
-							className='min-h-12 cursor-pointer rounded-xl bg-slate-100 px-4 font-medium hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700'
+							className={secondaryActionClass}
 						>
 							Отмена
 						</button>
@@ -90,7 +91,7 @@ export default function ProjectsPage() {
 				<button
 					type='button'
 					onClick={() => setCreating(true)}
-					className='flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700'
+					className={`${primaryActionClass} w-full`}
 				>
 					<Plus size={20} aria-hidden='true' />
 					Новый проект
@@ -111,7 +112,7 @@ export default function ProjectsPage() {
 										event.preventDefault()
 									}
 								}}
-								className='no-touch-selection flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
+								className={`${controlClass} ${surfaceClass} ${surfaceHoverClass} no-touch-selection flex items-center gap-3 rounded-xl p-4`}
 							>
 								<Folder size={22} aria-hidden='true' className='shrink-0 text-blue-600 dark:text-blue-400' />
 								<div className='min-w-0 flex-1'>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink } from 'react-router-dom'
 import Modal from '../../components/Modal'
+import { controlClass, quietToneClass, surfaceClass } from '../../components/ui/buttonStyles'
 import { useSmetaStore } from '../../store/smetaStore'
 import { useEscape } from '../../utils/hooks/useEscape'
 import { useLongPress } from '../../utils/hooks/useLongPress'
@@ -103,16 +104,16 @@ export function ProjectLink({ projectId, name, children, ...props }: Props) {
 					onBlur={event => {
 						if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenu(undefined)
 					}}
-					className='fixed z-[60] grid w-48 gap-1 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-xl dark:border-neutral-700 dark:bg-neutral-900 dark:text-white'
+					className={`${surfaceClass} enter-options fixed z-[60] grid w-48 gap-1 rounded-xl p-1.5 text-slate-900 shadow-xl dark:text-white`}
 					style={{
 						left: Math.max(8, Math.min(menu.x, window.innerWidth - 200)),
 						top: Math.max(8, Math.min(menu.y, window.innerHeight - 124))
 					}}
 				>
-					<button type='button' onClick={() => selectAction('rename')} className='flex items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-100 dark:hover:bg-neutral-800'>
+					<button type='button' onClick={() => selectAction('rename')} className={`${controlClass} ${quietToneClass} flex items-center gap-2 rounded-lg px-3 text-left text-sm`}>
 						<Pencil size={16} aria-hidden='true' /> Переименовать
 					</button>
-					<button type='button' onClick={() => selectAction('delete')} className='flex items-center gap-2 rounded-lg px-3 text-left text-sm text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950'>
+					<button type='button' onClick={() => selectAction('delete')} className={`${controlClass} flex items-center gap-2 rounded-lg px-3 text-left text-sm text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950`}>
 						<Trash2 size={16} aria-hidden='true' /> Удалить
 					</button>
 				</div>,

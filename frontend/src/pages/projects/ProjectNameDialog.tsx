@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import Modal from '../../components/Modal'
+import { fieldClass } from '../../components/ui/buttonStyles'
 
 interface Props {
 	onClose: () => void
@@ -32,7 +33,7 @@ export function ProjectNameDialog({ onClose, onSave, initialName }: Props) {
 						value={name}
 						onChange={event => setName(event.target.value)}
 						placeholder='Например, квартира на Ленина'
-						className='w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-3 text-base outline-none focus:ring-2 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-800'
+						className={fieldClass}
 					/>
 				</form>
 			}

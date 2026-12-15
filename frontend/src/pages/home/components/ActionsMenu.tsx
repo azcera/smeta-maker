@@ -1,5 +1,6 @@
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { controlClass, iconActionClass, quietToneClass, surfaceClass, surfaceHoverClass } from '../../../components/ui/buttonStyles'
 import { useEscape } from '../../../utils/hooks/useEscape'
 
 interface ActionsMenuProps {
@@ -36,12 +37,12 @@ export function ActionsMenu({ label, opensUp, actions }: ActionsMenuProps) {
 				aria-label={label}
 				aria-expanded={open}
 				onClick={() => setOpen(value => !value)}
-				className={`grid place-items-center bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 ${opensUp ? 'size-14 rounded-2xl' : 'size-12 rounded-xl'}`}
+				className={`${iconActionClass} ${surfaceClass} ${surfaceHoverClass}`}
 			>
 				<Ellipsis size={22} aria-hidden='true' />
 			</button>
 			{open && (
-				<div className={`absolute right-0 z-30 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900 ${opensUp ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
+				<div className={`${surfaceClass} enter-options absolute right-0 z-30 w-56 rounded-xl p-1 shadow-lg ${opensUp ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
 					{actions.map(action => (
 						<button
 							key={action.label}
@@ -52,7 +53,7 @@ export function ActionsMenu({ label, opensUp, actions }: ActionsMenuProps) {
 								trigger.current?.focus()
 								action.onClick()
 							}}
-							className='block min-h-12 w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-neutral-800'
+							className={`${controlClass} ${quietToneClass} block min-h-12 w-full rounded-lg px-3 py-2 text-left text-sm font-medium`}
 						>
 							{action.label}
 						</button>

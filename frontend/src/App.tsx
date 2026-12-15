@@ -4,6 +4,7 @@ import { checkSession, recordActivity, useAuth } from './api/authApi'
 import Layout from './components/layout/Layout'
 import ScrollToTop from './components/ScrollToTop'
 import { ErrorPage } from './components/ui/ErrorPage'
+import { primaryActionClass } from './components/ui/buttonStyles'
 import AiEstimatePage from './pages/ai-estimate/AiEstimatePage'
 import EditWorkPage from './pages/edit-work/EditWorkPage'
 import HomePage from './pages/home/HomePage'
@@ -12,12 +13,12 @@ import RatesPage from './pages/rates/RatesPage'
 import SettingsPage from './pages/settings/SettingsPage'
 import { selectStorageAccount, syncBrowserTheme, syncSystemTheme, systemTheme, useSmetaStore } from './store/smetaStore'
 import { useIsScreenTooSmall } from './utils/hooks/useIsScreenTooSmall'
+import { useAppViewport } from './utils/hooks/useAppViewport'
 
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'))
-const InteractiveTour = lazy(() => import('./components/InteractiveTour'))
 
 function AuthenticatedApp() {
-	const { checkUpdates, showTour } = useSmetaStore()
+	const { checkUpdates } = useSmetaStore()
 
 	useEffect(() => {
 		checkUpdates()
@@ -63,12 +64,12 @@ function AuthenticatedApp() {
 					/>
 				</Route>
 			</Routes>
-			{showTour && <Suspense fallback={null}><InteractiveTour /></Suspense>}
 		</BrowserRouter>
 	)
 }
 
 function App() {
+	useAppViewport()
 	const accountId = useAuth(state => state.account?.id ?? null)
 	const isDark = useSmetaStore(state => state.isDark)
 	const [storageId, setStorageId] = useState<string | null>(null)
@@ -126,7 +127,7 @@ function App() {
 					setChecking(true)
 					setError('')
 					setAttempt(value => value + 1)
-				}} className='rounded-xl bg-blue-600 px-4 py-3 text-white'>Повторить</button>}
+				}} className={primaryActionClass}>Повторить</button>}
 			</main>
 		)
 	}

@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import { useId, type ChangeEvent } from 'react'
+import { controlClass, fieldClass } from '../../../components/ui/buttonStyles'
 
 interface Props {
 	icon: LucideIcon
@@ -29,15 +30,15 @@ export default function Switcher({ icon: Icon, title, description, checked, onTo
 					aria-label={title}
 					aria-checked={checked}
 					onClick={() => onToggle(!checked)}
-					className='grid size-12 shrink-0 place-items-center rounded-full focus-visible:outline-blue-500'
+					className={`${controlClass} grid size-12 shrink-0 place-items-center rounded-xl`}
 				>
-					<span className={`relative h-6 w-11 rounded-full transition-colors ${checked ? 'bg-blue-600' : 'bg-slate-400 dark:bg-neutral-600'}`}>
+					<span className={`relative h-6 w-11 rounded-full motion-safe:transition-colors ${checked ? 'bg-blue-700 dark:bg-blue-500' : 'bg-slate-500 dark:bg-neutral-600'}`}>
 						<span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow motion-safe:transition-transform ${checked ? 'translate-x-5' : ''}`} />
 					</span>
 				</button>
 			</div>
 			{checked && inputValue !== undefined && (
-				<div className='mt-2 flex items-center justify-between gap-3 pl-12'>
+				<div className='enter-options mt-2 flex items-center justify-between gap-3 pl-12'>
 					<label htmlFor={inputId} className='text-xs text-slate-600 dark:text-neutral-400'>Сумма, ₽</label>
 					<input
 						id={inputId}
@@ -48,7 +49,7 @@ export default function Switcher({ icon: Icon, title, description, checked, onTo
 						min='0'
 						value={inputValue}
 						onChange={onInputChange}
-						className='min-w-0 w-32 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base outline-none focus:ring-2 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-800'
+						className={`${fieldClass} min-w-0 max-w-32`}
 					/>
 				</div>
 			)}

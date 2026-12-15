@@ -1,18 +1,18 @@
-import { ArrowRight, ArrowUp, History, Plus } from 'lucide-react'
+import { ArrowRight, ArrowUp, Check, History, MessageSquare, Plus, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Header } from '../../components/layout/Header'
-import { useDesktopWorkspace } from '../../components/layout/workspaceMode'
 import { SelectComponent } from '../../components/SelectComponent'
+import { fieldClass, iconActionClass, primaryActionClass, secondaryActionClass, surfaceClass } from '../../components/ui/buttonStyles'
 import { buildDraft, formatMoney } from './aiDraft'
 import type { AiReply } from './aiDraft'
 import { getChatSession } from './chatSession'
 import { RoomDiagram } from './RoomDiagram'
 
-const panel = 'rounded-2xl border border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900'
-const primary = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 font-semibold text-white enabled:cursor-pointer hover:bg-blue-700 disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-neutral-200'
-const field = 'rounded-xl border border-slate-300 bg-slate-50 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-800'
-const headerButton = 'grid size-12 cursor-pointer place-items-center rounded-xl border border-slate-200 bg-white hover:bg-slate-200 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800'
+const panel = `${surfaceClass} rounded-2xl`
+const primary = primaryActionClass
+const field = fieldClass
+const headerButton = iconActionClass
 const historyDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
 
 function CatalogMatches({ rows }: { rows: NonNullable<AiReply['catalog']> }) {
@@ -110,7 +110,7 @@ function DraftReview({ session, newProject }: { session: ChatSession; newProject
 				<button type='button' className={`${primary} px-4`} disabled={busy || !draft || draft.unresolved || !draft.changes.length} onClick={applyDraft}>
 					{newProject ? 'Создать проект' : 'Применить к смете'}
 				</button>
-				<button type='button' className='min-h-12 cursor-pointer px-2 text-sm text-slate-600 dark:text-neutral-400 disabled:opacity-40' disabled={busy} onClick={discardDraft}>Отклонить</button>
+				<button type='button' className={secondaryActionClass} disabled={busy} onClick={discardDraft}>Отклонить</button>
 			</div>
 		</section>
 	)
@@ -137,70 +137,80 @@ export default function AiEstimatePage() {
 	const projectPath = projectId ? `/projects/${projectId}` : '/'
 	const session = getChatSession(projectId)
 	const { openChat, sendChatMessage, setChatText, startNewChat } = session
-	const desktop = useDesktopWorkspace()
 	const navigate = useNavigate()
 	const { messages, plans, text, busy, error, chatId, history, historyError } = session.useAiChat()
 	const [historyOpen, setHistoryOpen] = useState(false)
 	const historyId = useId()
+	const historyTitle = useId()
+	const historyDialog = useRef<HTMLDialogElement>(null)
 	const historyButton = useRef<HTMLButtonElement>(null)
-	const chat = useRef<HTMLDivElement>(null)
 	const messageList = useRef<HTMLDivElement>(null)
 	const lastMessage = useRef<HTMLDivElement>(null)
-	const waitingIndicator = useRef<HTMLParagraphElement>(null)
+	const pinnedToEnd = useRef(true)
+	const listHeight = useRef(0)
+	const previousChat = useRef<string | undefined>(undefined)
 	const requestInput = useRef<HTMLTextAreaElement>(null)
 
+	function closeHistory() {
+		historyDialog.current?.close()
+	}
+
+	function showHistory() {
+		requestInput.current?.blur()
+		historyDialog.current?.showModal()
+		setHistoryOpen(true)
+	}
+
 	useLayoutEffect(() => {
-		const viewport = window.visualViewport
-		const page = chat.current
-		if (!viewport || !page || desktop) return
-
-		function fitViewport() {
-			if (!viewport || !page) return
-			page.style.top = `${viewport.offsetTop}px`
-			page.style.setProperty('--chat-height', `${viewport.height}px`)
-		}
-
-		fitViewport()
-		viewport.addEventListener('resize', fitViewport)
-		viewport.addEventListener('scroll', fitViewport)
-		return () => {
-			viewport.removeEventListener('resize', fitViewport)
-			viewport.removeEventListener('scroll', fitViewport)
-			page.style.removeProperty('top')
-			page.style.removeProperty('--chat-height')
-		}
-	}, [desktop])
+		const list = messageList.current
+		if (!list) return
+		listHeight.current = list.clientHeight
+		const observer = new ResizeObserver(() => {
+			listHeight.current = list.clientHeight
+			if (pinnedToEnd.current) list.scrollTop = list.scrollHeight
+		})
+		observer.observe(list)
+		return () => observer.disconnect()
+	}, [])
 
 	useEffect(() => {
 		document.title = 'Сметовик | ИИ-помощник'
 	}, [])
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const list = messageList.current
 		if (!list) return
-		if (waitingIndicator.current) list.scrollTop = list.scrollHeight
-		else if (lastMessage.current) {
-			list.scrollTop += lastMessage.current.getBoundingClientRect().top - list.getBoundingClientRect().top
-		} else list.scrollTop = 0
+		const switchedChat = previousChat.current !== chatId
+		previousChat.current = chatId
+		if (switchedChat || busy || !lastMessage.current) {
+			pinnedToEnd.current = true
+			list.scrollTop = list.scrollHeight
+		} else if (pinnedToEnd.current) {
+			const start = list.scrollTop + lastMessage.current.getBoundingClientRect().top - list.getBoundingClientRect().top
+			list.scrollTop = Math.min(start - 4, list.scrollHeight - list.clientHeight)
+			pinnedToEnd.current = list.scrollHeight - list.clientHeight - list.scrollTop < 24
+		}
 	}, [busy, chatId, messages])
 
 	function newChat() {
 		startNewChat()
-		setHistoryOpen(false)
-		requestInput.current?.focus()
+		requestInput.current?.focus({ preventScroll: true })
 	}
 
 	return (
-		<div ref={chat} className={`workspace-page inset-x-0 top-0 mx-auto flex w-full max-w-md flex-col overflow-hidden lg:max-w-3xl ${desktop ? 'relative h-full' : 'fixed h-[var(--chat-height,100dvh)]'}`}>
+		<div className='workspace-page relative mx-auto flex h-full min-h-0 w-full max-w-md flex-col overflow-hidden lg:max-w-3xl'>
 			<Header
 				onBackClick={() => navigate(projectPath)}
 				backLabel={projectId ? 'К смете' : 'К проектам'}
 				title='Сметовик'
+				titleId='ai-chat-title'
 				subtitle={projectId ? 'Нейросеть для плана и правок сметы' : 'Нейросеть для новых проектов'}
 				action={
 					<div className='flex gap-2'>
 						<button ref={historyButton} type='button' aria-label='История чатов' title='История чатов'
-							aria-expanded={historyOpen} aria-controls={historyId} className={headerButton} onClick={() => setHistoryOpen(value => !value)}>
+							aria-expanded={historyOpen} aria-controls={historyId}
+							className={`${headerButton} motion-safe:transition-colors aria-expanded:bg-slate-200 dark:aria-expanded:bg-neutral-800`}
+							onClick={showHistory}>
 							<History size={21} aria-hidden='true' />
 						</button>
 						<button type='button' aria-label='Новый чат' title='Новый чат' className={headerButton} onClick={newChat}>
@@ -209,28 +219,59 @@ export default function AiEstimatePage() {
 					</div>
 				}
 			/>
-			<section id={historyId} aria-label='История чатов' hidden={!historyOpen}
-				className={`${panel} app-scroll mx-4 mb-3 max-h-[30dvh] shrink-0 overflow-y-auto p-2`}>
-				{history.length ? (
-					<ul>
-						{history.map(({ id, title, updatedAt }) => (
-							<li key={id}>
-								<button type='button' aria-current={id === chatId ? 'true' : undefined}
-									className='block min-h-12 w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-100 aria-[current=true]:bg-slate-100 dark:hover:bg-neutral-800 dark:aria-[current=true]:bg-neutral-800'
-									onClick={() => {
-										openChat(id)
-										setHistoryOpen(false)
-										historyButton.current?.focus()
-									}}>
-									<span className='block truncate text-sm font-medium'>{title}</span>
-									<span className='block text-xs text-slate-600 dark:text-neutral-400'>{historyDate.format(updatedAt)}</span>
-								</button>
-							</li>
-						))}
-					</ul>
-				) : <p className='px-3 py-2 text-sm text-slate-600 dark:text-neutral-400'>История пока пуста.</p>}
-			</section>
-			<div ref={messageList} className='app-scroll flex min-h-0 flex-1 flex-col gap-3 px-4 pt-1 pb-4'>
+			<dialog ref={historyDialog} id={historyId} aria-labelledby={historyTitle}
+				className={`${panel} chat-history-dialog overflow-hidden text-slate-900 shadow-2xl dark:text-white`}
+				onClose={() => {
+					setHistoryOpen(false)
+					historyButton.current?.focus({ preventScroll: true })
+				}}
+				onClick={event => {
+					if (event.target !== event.currentTarget) return
+					const bounds = event.currentTarget.getBoundingClientRect()
+					if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) closeHistory()
+				}}>
+					<header className='flex items-center gap-3 border-b border-slate-200 px-4 py-2 dark:border-neutral-800'>
+						<History size={21} aria-hidden='true' className='shrink-0 text-blue-700 dark:text-blue-400' />
+						<h2 id={historyTitle} className='flex-1 text-lg font-semibold'>История чатов</h2>
+						<button type='button' aria-label='Закрыть историю' className={iconActionClass} onClick={closeHistory}>
+							<X size={21} aria-hidden='true' />
+						</button>
+					</header>
+					<div className='app-scroll min-h-0 p-2'>
+						{history.length ? (
+							<ul>
+								{history.map(({ id, title, updatedAt }) => (
+									<li key={id}>
+										<button type='button' aria-current={id === chatId ? 'true' : undefined}
+											className='flex min-h-14 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left motion-safe:transition-colors hover:bg-slate-50 aria-[current=true]:bg-slate-100 dark:hover:bg-neutral-800 dark:aria-[current=true]:bg-neutral-800'
+											onClick={() => {
+												openChat(id)
+												closeHistory()
+											}}>
+											<span className='grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300'>
+												<MessageSquare size={17} aria-hidden='true' />
+											</span>
+											<span className='min-w-0 flex-1'>
+												<span className='block truncate text-sm font-medium'>{title}</span>
+												<time dateTime={new Date(updatedAt).toISOString()} className='block text-xs text-slate-600 dark:text-neutral-400'>{historyDate.format(updatedAt)}</time>
+											</span>
+											{id === chatId && <Check size={17} className='shrink-0 text-blue-700 dark:text-blue-400' aria-hidden='true' />}
+										</button>
+									</li>
+								))}
+							</ul>
+						) : <p className='px-3 py-2 text-sm text-slate-600 dark:text-neutral-400'>История пока пуста.</p>}
+					</div>
+			</dialog>
+			<div
+				ref={messageList}
+				className='app-scroll min-h-0 flex-1 space-y-3 px-4 pt-1 pb-4 [overflow-anchor:none]'
+				onScroll={({ currentTarget: list }) => {
+					if (list.clientHeight === listHeight.current) {
+						pinnedToEnd.current = list.scrollHeight - list.clientHeight - list.scrollTop < 24
+					}
+				}}
+			>
 				{!messages.length && (
 					<div className={`${panel} p-4`}>
 						<p>{projectId
@@ -252,7 +293,7 @@ export default function AiEstimatePage() {
 					))}
 				</div>
 				{busy && (
-					<p ref={waitingIndicator} role='status' className={`${panel} flex items-center gap-3 self-start px-4 py-3 text-sm text-slate-600 dark:text-neutral-400`}>
+					<p role='status' className={`${panel} flex w-fit items-center gap-3 px-4 py-3 text-sm text-slate-600 dark:text-neutral-400`}>
 						Сметовик готовит ответ
 						<span aria-hidden='true' className='flex gap-1'>
 							{[0, 150, 300].map(delay => (
@@ -266,8 +307,8 @@ export default function AiEstimatePage() {
 				{error && <p role='alert' className='text-sm text-red-700 dark:text-red-400'>{error}</p>}
 			</div>
 			{historyError && <p role='alert' className='px-4 pb-2 text-sm text-red-700 dark:text-red-400'>{historyError}</p>}
-			<form className='flex shrink-0 items-end gap-2 border-t border-slate-200 px-4 pt-3 dark:border-neutral-800' style={{ paddingBottom: 'calc(.75rem + env(safe-area-inset-bottom, 0px))' }} onSubmit={event => { event.preventDefault(); void sendChatMessage() }}>
-				<textarea ref={requestInput} className={`${field} max-h-[min(9rem,calc(var(--chat-height,100dvh)/4))] min-h-12 min-w-0 flex-1 field-sizing-content resize-none overflow-y-auto py-[13px] text-base leading-5`} aria-label='Сообщение Сметовику' placeholder='Напишите сообщение' rows={1} maxLength={4000} value={text} onChange={event => setChatText(event.target.value)}
+			<form className='app-bottom-bar flex shrink-0 items-end gap-2 border-t border-slate-200 dark:border-neutral-800' onSubmit={event => { event.preventDefault(); void sendChatMessage() }}>
+				<textarea ref={requestInput} className={`${field} max-h-[min(9rem,calc(var(--app-height,100dvh)/4))] min-h-12 min-w-0 flex-1 field-sizing-content resize-none overflow-y-auto py-[13px] text-base leading-5`} aria-label='Сообщение Сметовику' placeholder='Напишите сообщение' rows={1} maxLength={4000} value={text} onChange={event => setChatText(event.target.value)}
 					onKeyDown={event => {
 						if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
 						event.preventDefault()

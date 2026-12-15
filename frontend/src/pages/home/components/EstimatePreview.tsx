@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Po
 import type { GeneratedSmeta } from '../../../api/smetaApi'
 import { Header } from '../../../components/layout/Header'
 import { useDesktopWorkspace } from '../../../components/layout/workspaceMode'
-import { primaryActionClass } from '../../../components/ui/buttonStyles'
+import { iconActionClass, primaryActionClass, secondaryActionClass } from '../../../components/ui/buttonStyles'
 import { sheetZoomMax, sheetZoomMin, useEstimateSheetZoom } from '../hooks/useEstimateSheetZoom'
 import './EstimatePreview.css'
 
@@ -11,7 +11,7 @@ const defaultColumnWidths = [37, 458, 69, 69, 112, 100]
 const rowNumberWidth = 25
 const emptyColumnWidth = 64
 const defaultRowHeight = 20
-const zoomButtonClass = 'grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-200 focus-visible:outline-blue-500 disabled:opacity-40 dark:hover:bg-neutral-700'
+const zoomButtonClass = iconActionClass
 const arrowOffsets: Record<string, [number, number] | undefined> = {
 	ArrowUp: [-1, 0],
 	ArrowDown: [1, 0],
@@ -324,11 +324,11 @@ export function EstimatePreview({ estimate, onClose }: Props) {
 					</tbody>
 				</table>
 			</div>
-			<footer className='shrink-0 border-t border-slate-200 pt-2 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] dark:border-neutral-800'>
+			<footer className='app-bottom-bar shrink-0 border-t border-slate-200 dark:border-neutral-800'>
 				<div className='mx-auto flex max-w-md flex-col gap-2'>
 					{shareMessage && <p className='rounded-xl bg-white px-3 py-2 text-sm text-slate-600 dark:bg-neutral-900 dark:text-neutral-300' role='status'>{shareMessage}</p>}
 					<div className='flex gap-1.5'>
-						<button type='button' onClick={download} className='flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-200 px-3 text-sm font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-300 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'>
+						<button type='button' onClick={download} className={`${secondaryActionClass} flex-1 whitespace-nowrap`}>
 							<Download size={18} aria-hidden='true' />
 							Скачать XLSX
 						</button>
