@@ -117,6 +117,9 @@ interface SmetaStore extends ProjectData {
 	isSearchMethod: boolean
 	setIsSearchMethod: (value: boolean) => void
 
+	categoryView: 'icons' | 'text'
+	setCategoryView: (value: SmetaStore['categoryView']) => void
+
 	isReorder: boolean
 	setIsReorder: (value: boolean) => void
 
@@ -359,6 +362,9 @@ export const useSmetaStore = create<SmetaStore>()(
 			isSearchMethod: true,
 			setIsSearchMethod: value => set({ isSearchMethod: value }),
 
+			categoryView: 'icons',
+			setCategoryView: value => set({ categoryView: value }),
+
 			clearAll: () => {
 				get().updateProject({
 					places: [],
@@ -488,6 +494,7 @@ export const useSmetaStore = create<SmetaStore>()(
 					defaultIncludePlaceTotals: saved.defaultIncludePlaceTotals ?? current.defaultIncludePlaceTotals,
 					dbWorks: saved.dbWorks ?? current.dbWorks,
 					isSearchMethod: saved.isSearchMethod ?? current.isSearchMethod,
+					categoryView: saved.categoryView === 'text' ? 'text' : 'icons',
 					isTourCompleted: saved.isTourCompleted ?? current.isTourCompleted,
 					dbUnits: saved.dbUnits ?? current.dbUnits,
 					dbUpdateTime: saved.dbUpdateTime ?? current.dbUpdateTime
@@ -498,6 +505,7 @@ export const useSmetaStore = create<SmetaStore>()(
 				defaultIncludePlaceTotals: state.defaultIncludePlaceTotals,
 				dbWorks: state.dbWorks,
 				isSearchMethod: state.isSearchMethod,
+				categoryView: state.categoryView,
 				isTourCompleted: state.isTourCompleted,
 				dbUnits: state.dbUnits,
 				dbUpdateTime: state.dbUpdateTime
