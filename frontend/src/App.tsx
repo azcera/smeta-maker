@@ -81,7 +81,9 @@ function App() {
 		document.documentElement.classList.toggle('dark', isDark)
 		document.documentElement.classList.toggle('light', !isDark)
 		const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-		if (themeColor) themeColor.content = getComputedStyle(document.documentElement).backgroundColor
+		if (themeColor) {
+			themeColor.content = getComputedStyle(document.documentElement).getPropertyValue('--app-theme-color').trim()
+		}
 	}, [isDark])
 
 	useEffect(() => {

@@ -148,7 +148,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 		</div>
 	)
 
-	const projectDivider = <span aria-hidden='true' className='mx-2 h-px bg-blue-300/70 dark:bg-blue-700/70' />
+	const projectDivider = <span aria-hidden='true' className='mx-2 h-px bg-neutral-300 dark:bg-neutral-700' />
 	const projectActions = projectPath && (
 		<div role='group' aria-label='Действия с проектом' className='grid gap-0.5'>
 			{expanded && projectDivider}

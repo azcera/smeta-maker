@@ -36,10 +36,25 @@
 		/>
 
 		<!-- PWA -->
+		<meta name="theme-color" content="#f1f5f9" />
 		<style>
-			html { background-color: #f1f5f9; color-scheme: light; }
-			html.dark { background-color: #0a0a0a; color-scheme: dark; }
+			html { --app-theme-color: #f1f5f9; background-color: var(--app-theme-color); color-scheme: light; }
+			html.dark { --app-theme-color: #0a0a0a; color-scheme: dark; }
 			body { background-color: inherit; }
+			.status-bar-background { display: none; }
+			@media (display-mode: standalone) {
+				/* WebKit uses an opaque fixed top edge to color the iOS status bar. */
+				.status-bar-background {
+					display: block;
+					position: fixed;
+					inset: 0 0 auto;
+					height: max(12px, env(safe-area-inset-top, 0px));
+					background-color: var(--app-theme-color);
+					pointer-events: none;
+					z-index: 100;
+				}
+				html[data-keyboard] .status-bar-background { display: none; }
+			}
 		</style>
 		<script>
 			(() => {
@@ -49,10 +64,8 @@
 					if (theme === 'dark' || theme === 'light') dark = theme === 'dark'
 				} catch {}
 				document.documentElement.classList.toggle('dark', dark)
-				const themeColor = document.createElement('meta')
-				themeColor.name = 'theme-color'
-				themeColor.content = getComputedStyle(document.documentElement).backgroundColor
-				document.head.append(themeColor)
+				document.querySelector('meta[name="theme-color"]').content =
+					getComputedStyle(document.documentElement).getPropertyValue('--app-theme-color').trim()
 			})()
 		</script>
 
@@ -69,6 +82,7 @@
 		<title>Сметовик</title>
 	</head>
 	<body>
+		<div class="status-bar-background" aria-hidden="true"></div>
 		<div id="root"></div>
 		<script
 			type="module"
