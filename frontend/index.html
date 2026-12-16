@@ -36,7 +36,11 @@
 		/>
 
 		<!-- PWA -->
-		<meta name="theme-color" content="#0a0a0a" />
+		<style>
+			html { background-color: #f1f5f9; color-scheme: light; }
+			html.dark { background-color: #0a0a0a; color-scheme: dark; }
+			body { background-color: inherit; }
+		</style>
 		<script>
 			(() => {
 				let dark = matchMedia('(prefers-color-scheme: dark)').matches
@@ -45,7 +49,10 @@
 					if (theme === 'dark' || theme === 'light') dark = theme === 'dark'
 				} catch {}
 				document.documentElement.classList.toggle('dark', dark)
-				document.querySelector('meta[name="theme-color"]').content = dark ? '#0a0a0a' : '#f1f5f9'
+				const themeColor = document.createElement('meta')
+				themeColor.name = 'theme-color'
+				themeColor.content = getComputedStyle(document.documentElement).backgroundColor
+				document.head.append(themeColor)
 			})()
 		</script>
 
@@ -57,10 +64,6 @@
 		<meta
 			name="viewport"
 			content="width=device-width, initial-scale=1.0, viewport-fit=cover"
-		/>
-		<meta
-			name="apple-mobile-web-app-status-bar-style"
-			content="default"
 		/>
 
 		<title>Сметовик</title>

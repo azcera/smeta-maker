@@ -80,7 +80,8 @@ function App() {
 	useLayoutEffect(() => {
 		document.documentElement.classList.toggle('dark', isDark)
 		document.documentElement.classList.toggle('light', !isDark)
-		document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#0a0a0a' : '#f1f5f9')
+		const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+		if (themeColor) themeColor.content = getComputedStyle(document.documentElement).backgroundColor
 	}, [isDark])
 
 	useEffect(() => {

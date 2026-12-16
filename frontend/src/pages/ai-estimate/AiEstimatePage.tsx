@@ -198,7 +198,7 @@ export default function AiEstimatePage() {
 	}
 
 	return (
-		<div className='workspace-page relative mx-auto flex h-full min-h-0 w-full max-w-md flex-col overflow-hidden lg:max-w-3xl'>
+		<div className='workspace-page chat-page relative mx-auto flex h-full min-h-0 w-full max-w-md flex-col overflow-hidden lg:max-w-3xl'>
 			<Header
 				onBackClick={() => navigate(projectPath)}
 				backLabel={projectId ? 'К смете' : 'К проектам'}
@@ -232,7 +232,7 @@ export default function AiEstimatePage() {
 				}}>
 					<header className='flex items-center gap-3 border-b border-slate-200 px-4 py-2 dark:border-neutral-800'>
 						<History size={21} aria-hidden='true' className='shrink-0 text-blue-700 dark:text-blue-400' />
-						<h2 id={historyTitle} className='flex-1 text-lg font-semibold'>История чатов</h2>
+						<h2 id={historyTitle} tabIndex={-1} className='flex-1 text-lg font-semibold outline-none'>История чатов</h2>
 						<button type='button' aria-label='Закрыть историю' className={iconActionClass} onClick={closeHistory}>
 							<X size={21} aria-hidden='true' />
 						</button>

@@ -24,7 +24,7 @@ function currentHint(step: number, readyToSort: boolean): Hint {
 		return {
 			selector: '#estimate-preview-title',
 			title: 'Смета готова',
-			description: 'Из предпросмотра можно скачать XLSX или поделиться сметой.',
+			description: 'Проверьте суммы. Здесь можно скачать файл Excel или поделиться им. «Далее» вернёт вас в меню.',
 			allowed: '[aria-labelledby="estimate-preview-title"] header button',
 			next: true
 		}
@@ -36,12 +36,12 @@ function currentHint(step: number, readyToSort: boolean): Hint {
 		if (mobileMenu && !menuSlot) return {
 			selector: '#mobile-menu-button',
 			title: 'Откройте меню',
-			description: 'Посмотрим, где искать проекты, формировать смету и менять настройки.'
+			description: 'Нажмите кнопку с тремя полосками слева от названия проекта.'
 		}
 		if (document.querySelector('#workspace-projects:disabled')) return {
 			selector: '#workspace-menu-toggle',
 			title: 'Разверните меню',
-			description: 'В развёрнутом меню доступен список проектов.'
+			description: 'Нажмите выделенную кнопку слева, чтобы увидеть проекты и действия с ними.'
 		}
 	}
 
@@ -53,19 +53,31 @@ function currentHint(step: number, readyToSort: boolean): Hint {
 			return {
 				selector: !name?.value ? '#work-name' : count ? '#countInput' : '#work-price',
 				slot: 'work-form-tour-slot',
-				title: 'Заполните данные работы',
-				description: 'Проверьте количество и цену, затем нажмите «Добавить работу».',
+				title: !name?.value ? 'Введите название работы' : count ? 'Укажите количество' : 'Укажите цену за весь комплекс',
+				description: !name?.value
+					? 'Например, «Покраска стен». Выберите единицу измерения, укажите цену и нажмите «Добавить работу».'
+					: count
+						? 'Введите объём, например 10. Проверьте цену за единицу и нажмите «Добавить работу».'
+						: 'Для комплекса количество равно 1. Проверьте цену и нажмите «Добавить работу».',
 				allowed: '#editingPage'
 			}
 		}
 
-		if (document.querySelector('#categoriesToSelect, #worksToSelect')) return {
-			selector: ['#worksToSelect button', '#categoriesToSelect button', '#tour-work-search', '#work-manual-button']
-				.find(selector => document.querySelector(selector)) ?? '#work-manual-button',
-			slot: 'work-search-tour-slot',
-			title: 'Выберите работу',
-			description: 'Откройте категорию или найдите расценку по названию. Свою позицию можно создать вручную.',
-			allowed: '#categoriesToSelect, #worksToSelect, #tour-work-search, #work-manual-button, .workspace-page:has(#work-search-tour-slot) header button'
+		if (document.getElementById('work-search-tour-slot')) {
+			const work = document.querySelector('[data-work]')
+			const category = document.querySelector('#categoriesToSelect button')
+			const search = document.getElementById('tour-work-search')
+			return {
+				selector: work ? '[data-work]' : category ? '#categoriesToSelect button' : search ? '#tour-work-search' : '#work-manual-button',
+				slot: 'work-search-tour-slot',
+				title: work ? 'Выберите работу' : category ? 'Откройте категорию' : 'Найдите работу',
+				description: work
+					? 'Нажмите на нужную строку. Название, единица измерения и цена подставятся автоматически.'
+					: category
+						? 'Нажмите на любую категорию, чтобы увидеть расценки. Для своей работы выберите «Создать вручную».'
+						: 'Введите хотя бы две буквы названия. Если работы нет в списке, нажмите «Создать вручную».',
+				allowed: '#categoriesToSelect, #worksToSelect, #tour-work-search, #work-manual-button, .workspace-page:has(#work-search-tour-slot) header button'
+			}
 		}
 	}
 
@@ -75,51 +87,56 @@ function currentHint(step: number, readyToSort: boolean): Hint {
 				selector: '#placeModalInput',
 				slot: 'place-tour-slot',
 				title: 'Назовите помещение',
-				description: 'Выберите готовое название или введите своё и нажмите «Добавить».'
+				description: 'Нажмите «Кухня», чтобы сразу добавить её. Или введите своё название и нажмите «Добавить».'
 			} : {
 				selector: '#addPlaceButton',
 				title: 'Добавьте помещение',
-				description: 'Нажмите «Помещение», чтобы начать учебную смету.'
+				description: 'Составим учебную смету на две работы. Ваши проекты не изменятся. Нажмите «Помещение».'
 			}
 		case 1:
 			return {
 				selector: '#addWorkButton',
 				title: 'Добавьте работу',
-				description: 'Нажмите «Работа» в нужном помещении.'
+				description: 'Нажмите «Работа» под названием помещения. Вы сможете выбрать расценку или ввести её вручную.'
 			}
 		case 2:
 			return readyToSort ? {
 				selector: '[data-work-drag]',
 				slot: 'reorder-tour-slot',
 				title: 'Поменяйте работы местами',
-				description: 'Возьмитесь за полоски справа от работы и перетащите её выше или ниже соседней строки.',
+				description: 'Зажмите три полоски справа от первой работы, перетащите её ниже второй и отпустите.',
+				next: true,
 				allowed: '[data-work-drag]'
 			} : {
 				selector: '#addWorkButton',
 				title: 'Добавьте вторую работу',
-				description: 'Добавьте ещё одну позицию в это помещение, чтобы попробовать сортировку.'
+				description: 'Снова нажмите «Работа» и выберите другую позицию. Затем попробуем поменять их местами.'
 			}
 		case 3:
 			return {
 				selector: '#project-name-button',
 				title: 'Название проекта',
-				description: 'Нажмите на название, чтобы переименовать проект.',
+				description: 'Нажмите на название вверху, чтобы изменить его, или выберите «Далее», чтобы оставить как есть.',
 				next: true
 			}
-		case 4:
+		case 4: {
+			const expanded = document.getElementById('workspace-projects')?.getAttribute('aria-expanded') === 'true'
 			return {
 				selector: '#workspace-projects',
 				slot: menuSlot,
-				title: 'Список проектов',
-				description: 'Здесь хранятся ваши сметы. В обычном режиме удерживайте строку проекта, чтобы открыть его действия.',
+				title: expanded ? 'Список проектов' : 'Список свёрнут',
+				description: expanded
+					? 'Кнопка «Проекты» сворачивает список. После обучения удерживайте название проекта, чтобы переименовать или удалить его.'
+					: 'Текущий проект остаётся под рукой. Нажмите «Проекты», чтобы увидеть остальные, или «Далее», чтобы перейти к экспорту.',
 				next: true
 			}
+		}
 		case 5:
 			return {
 				selector: '#generate-estimate',
 				slot: menuSlot,
-				title: 'Формирование сметы',
-				description: 'Кнопка «Экспорт» открывает предпросмотр с действиями «Скачать XLSX» и «Поделиться».',
+				title: 'Экспорт сметы',
+				description: 'Нажмите «Экспорт», чтобы посмотреть смету перед скачиванием. Для пропуска нажмите «Далее».',
 				next: true
 			}
 		case 6:
@@ -127,21 +144,21 @@ function currentHint(step: number, readyToSort: boolean): Hint {
 				selector: '#settingsButton',
 				slot: menuSlot,
 				title: 'Откройте настройки проекта',
-				description: 'Нажмите «Настройки» в меню.'
+				description: 'Нажмите «Настройки» под названием текущего проекта.'
 			}
 		case 7:
 			return {
 				selector: '#project-settings-page header button',
 				title: 'Параметры сметы',
-				description: 'Здесь доступны импорт XLSX, дополнительные расходы и итоги по помещениям. Вернитесь к смете стрелкой вверху.',
+				description: 'Здесь можно учесть доставку и вынос мусора, вывести итоги по комнатам. Нажмите стрелку вверху слева, чтобы вернуться.',
 				allowed: '#project-name-settings'
 			}
 		default:
 			return document.getElementById('ai-chat-title') ? {
 				selector: '#ai-chat-title',
 				title: 'Чат с нейросетью',
-				description: 'Помощник предложит работы и подготовит черновик изменений к этой смете.',
-				allowed: '.workspace-page:has(#ai-chat-title) > form, button[title="История чатов"], button[aria-label="Новый чат"]',
+				description: 'Например, напишите «Добавь покраску стен, 10 м²». Проверьте черновик перед применением. «Готово» завершит обучение.',
+				allowed: '.chat-page form, .chat-page [role="log"] button, .chat-page section, button[title="История чатов"], button[aria-label="Новый чат"]',
 				next: true
 			} : {
 				selector: '#workspace-ai-link',
@@ -283,15 +300,18 @@ export default function InteractiveTour({ onClosePreview }: { onClosePreview: ()
 			childList: true,
 			subtree: true,
 			attributes: true,
-			attributeFilter: ['hidden', 'disabled', 'class', 'data-open', 'open', 'inert']
+			attributeFilter: ['hidden', 'disabled', 'class', 'data-open', 'open', 'inert', 'aria-expanded']
 		})
 		const events = ['click', 'auxclick', 'pointerdown', 'keydown', 'contextmenu']
 		for (const event of events) document.addEventListener(event, blockAction, true)
+		const workName = document.getElementById('work-name')
+		workName?.addEventListener('input', syncHint)
 		document.addEventListener('focusin', syncAfterFocus)
 		document.addEventListener('focusout', syncAfterFocus)
 		return () => {
 			cancelAnimationFrame(frame)
 			observer.disconnect()
+			workName?.removeEventListener('input', syncHint)
 			document.removeEventListener('focusin', syncAfterFocus)
 			document.removeEventListener('focusout', syncAfterFocus)
 			for (const event of events) document.removeEventListener(event, blockAction, true)
@@ -346,6 +366,7 @@ export default function InteractiveTour({ onClosePreview }: { onClosePreview: ()
 					<button type='button' ref={nextButton} className='tour-next' onClick={event => {
 						if (canContinue) {
 							if (step === lastStep) return finish()
+							if (step === 2) useSmetaStore.getState().setIsReorder(false)
 							focusAfterNext.current = event.detail === 0
 							if (step === 5 && document.getElementById('estimate-preview-title')) onClosePreview()
 							useSmetaStore.getState().setTourStep(step + 1)
@@ -353,7 +374,7 @@ export default function InteractiveTour({ onClosePreview }: { onClosePreview: ()
 						}
 						navigate(step === 7 ? trainingPath + '/settings' : trainingPath)
 					}}>
-						{!canContinue ? 'К шагу' : step === lastStep ? 'Готово' : 'Далее'}
+						{!canContinue ? 'Вернуться к шагу' : step === 2 ? 'Пропустить сортировку' : step === lastStep ? 'Готово' : 'Далее'}
 						<ArrowRight size={16} aria-hidden='true' />
 					</button>
 				</div>

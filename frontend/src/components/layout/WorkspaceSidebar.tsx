@@ -148,12 +148,17 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 		</div>
 	)
 
+	const projectDivider = <span aria-hidden='true' className='mx-2 h-px bg-blue-300/70 dark:bg-blue-700/70' />
 	const projectActions = projectPath && (
-		<div role='group' aria-label='Действия с проектом' className='grid gap-1'>
-			<NavLink id='settingsButton' to={`${projectPath}/settings`} end aria-label='Настройки проекта' title='Настройки проекта' className={projectAction}>
+		<div role='group' aria-label='Действия с проектом' className='grid gap-0.5'>
+			{expanded && projectDivider}
+			<button id='settingsButton' type='button' onClick={() => navigate(`${projectPath}/settings`)}
+				aria-current={location.pathname === `${projectPath}/settings` ? 'page' : undefined}
+				aria-label='Настройки проекта' title='Настройки проекта' className={`${projectAction} no-touch-selection`}>
 				{menuIcon(Settings, iconSize)}
 				{expanded && 'Настройки'}
-			</NavLink>
+			</button>
+			{projectDivider}
 			<button
 				id='generate-estimate'
 				type='button'
@@ -175,17 +180,19 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 	function renderProject(id: string, name: string, updatedAt?: number) {
 		const current = id === projectId
 		return (
-			<li key={id} className={current ? 'space-y-1 rounded-xl bg-blue-100 p-1 dark:bg-blue-950' : undefined}>
-				<ProjectLink projectId={id} name={name} title={name} className={`${projectRow} ${current ? currentProjectTone : quietToneClass}`}>
-					<span className='min-w-0'>
-						<span className='block truncate'>{name.trim() || 'Без названия'}</span>
-						{updatedAt !== undefined && (
-							<time dateTime={new Date(updatedAt).toISOString()} className='block truncate text-xs text-slate-600 dark:text-neutral-400'>
-								{projectDate.format(updatedAt)}
-							</time>
-						)}
-					</span>
-				</ProjectLink>
+			<li key={id} inert={!current && !showProjects} className={current ? 'space-y-1 rounded-xl bg-blue-100 p-1 dark:bg-blue-950' : 'project-list-row'}>
+				<div className='min-w-0'>
+					<ProjectLink projectId={id} name={name} title={name} className={`${projectRow} ${current ? currentProjectTone : quietToneClass}`}>
+						<span className='min-w-0'>
+							<span className='block truncate'>{name.trim() || 'Без названия'}</span>
+							{updatedAt !== undefined && (
+								<time dateTime={new Date(updatedAt).toISOString()} className='block truncate text-xs text-slate-600 dark:text-neutral-400'>
+									{projectDate.format(updatedAt)}
+								</time>
+							)}
+						</span>
+					</ProjectLink>
+				</div>
 				{current && projectActions}
 			</li>
 		)
@@ -197,19 +204,22 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 				{menuIcon(Folder, iconSize)}{expanded && <span className='flex-1'>Проекты</span>}
 				{expanded && <ChevronDown size={16} aria-hidden='true' className={`shrink-0 motion-safe:transition-transform ${showProjects ? '' : '-rotate-90'}`} />}
 			</button>
-			<div id={`${sidebarId}-projects`} hidden={!expanded || (!showProjects && !projectId)} className='app-scroll ml-3 space-y-1 border-l border-slate-200 px-2 py-1 dark:border-neutral-800'>
-				{showProjects && !sortedProjects.length && !legacyAvailable && !projectId && (
-					<p className='px-2 py-2 text-sm text-slate-600 dark:text-neutral-400'>Пока нет проектов</p>
-				)}
-				{showProjects && legacyAvailable && (
-					<button type='button' title='Перенести прежние сметы' className={menuAction} onClick={() => setMigrateOpen(true)}>
-						{menuIcon(Upload, iconSize)}<span>Перенести прежние сметы</span>
-					</button>
+			<div id={`${sidebarId}-projects`} hidden={!expanded} className='app-scroll ml-3 border-l border-slate-200 px-2 dark:border-neutral-800'>
+				{(legacyAvailable || (!sortedProjects.length && !projectId)) && (
+					<div className='project-list-row' inert={!showProjects}>
+						<div>
+							{legacyAvailable ? (
+								<button type='button' title='Перенести прежние сметы' className={menuAction} onClick={() => setMigrateOpen(true)}>
+									{menuIcon(Upload, iconSize)}<span>Перенести прежние сметы</span>
+								</button>
+							) : <p className='px-2 py-2 text-sm text-slate-600 dark:text-neutral-400'>Пока нет проектов</p>}
+						</div>
+					</div>
 				)}
 				{expanded && (
-					<ul className='space-y-1'>
+					<ul>
 						{projectId === trainingProjectId && renderProject(trainingProjectId, (projectReady && objectName.trim()) || 'Учебный объект')}
-						{sortedProjects.filter(project => showProjects || project.id === projectId).map(project =>
+						{sortedProjects.map(project =>
 							renderProject(project.id, project.data.objectName, project.updatedAt)
 						)}
 					</ul>
