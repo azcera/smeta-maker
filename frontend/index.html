@@ -40,6 +40,7 @@
 		<style>
 			html { --app-theme-color: #f1f5f9; background-color: var(--app-theme-color); color-scheme: light; }
 			html.dark { --app-theme-color: #0a0a0a; color-scheme: dark; }
+			html[data-mobile-menu-open]:not(.dark) { --app-theme-color: #fff; }
 			body { background-color: inherit; }
 			.status-bar-background { display: none; }
 			@media (display-mode: standalone) {

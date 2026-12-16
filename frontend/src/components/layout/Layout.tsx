@@ -6,6 +6,7 @@ import { useSmetaExport } from '../../pages/home/hooks/useSmetaExport'
 import { WorkspaceExportContext } from '../../pages/home/hooks/useWorkspaceExport'
 import type { ModalMessageType } from '../../types'
 import { useSmetaStore } from '../../store/smetaStore'
+import { syncThemeColor } from '../changeTheme'
 import Modal from '../Modal'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 import { MobileMenuContext, useWorkspaceMode, WorkspaceContext } from './workspaceMode'
@@ -25,6 +26,7 @@ export default function Layout() {
 	const [drawerLocation, setDrawerLocation] = useState<string | null>(null)
 	const desktop = mode !== 'mobile'
 	const drawerOpen = mode !== 'dock' && drawerLocation === location.key
+	const mobileDrawerOpen = !desktop && drawerOpen
 	const [currentLocationKey, setCurrentLocationKey] = useState(location.key)
 
 	if (drawerLocation !== null && (drawerLocation !== location.key || mode === 'dock')) {
@@ -37,6 +39,18 @@ export default function Layout() {
 	}
 
 	useLayoutEffect(() => () => { exportRequest.current = null }, [location.key])
+
+	useLayoutEffect(() => {
+		if (!mobileDrawerOpen) return
+
+		const root = document.documentElement
+		root.setAttribute('data-mobile-menu-open', '')
+		syncThemeColor()
+		return () => {
+			root.removeAttribute('data-mobile-menu-open')
+			syncThemeColor()
+		}
+	}, [mobileDrawerOpen])
 
 	function save(projectPath: string) {
 		if (saving) return
@@ -80,7 +94,9 @@ export default function Layout() {
 			event.target.closest('input, textarea, select, [contenteditable], [data-work-id]')) return
 
 		const touch = event.touches[0]
-		if (drawerOpen ? !event.target.closest('.mobile-drawer') : touch.clientX < 12 || touch.clientX > 34) return
+		// Leave the screen edge to system navigation.
+		const startsInsidePage = touch.clientX >= 48 && touch.clientX <= 112
+		if (drawerOpen ? !event.target.closest('.mobile-drawer') : !startsInsidePage) return
 		drawerGesture.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY, open: drawerOpen }
 	}
 

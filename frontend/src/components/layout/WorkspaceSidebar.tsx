@@ -128,8 +128,9 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 		? `${controlClass} ${quietToneClass} flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium @min-[19rem]:text-xs`
 		: railAction
 	const iconSize = expanded ? 18 : 20
+	const dividerBorder = mobile ? 'border-slate-100 dark:border-neutral-800' : 'border-slate-200 dark:border-neutral-800'
 	const appTools = (
-		<div role='group' aria-label='Приложение' className={`mt-auto grid shrink-0 gap-1 border-t border-slate-200 pt-2 dark:border-neutral-800 ${expanded ? 'grid-cols-3' : ''}`}>
+		<div role='group' aria-label='Приложение' className={`mt-auto grid shrink-0 gap-1 border-t pt-2 ${dividerBorder} ${expanded ? 'grid-cols-3' : ''}`}>
 			<button type='button' aria-label='Обучение' title='Обучение' className={appAction} onClick={() => playTour(navigate)}>
 				{menuIcon(CircleHelp, iconSize)}
 				{expanded && 'Обучение'}
@@ -148,7 +149,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 		</div>
 	)
 
-	const projectDivider = <span aria-hidden='true' className='mx-2 h-px bg-neutral-300 dark:bg-neutral-700' />
+	const projectDivider = <span aria-hidden='true' className={`mx-2 h-px ${mobile ? 'bg-neutral-200' : 'bg-neutral-300'} dark:bg-neutral-700`} />
 	const projectActions = projectPath && (
 		<div role='group' aria-label='Действия с проектом' className='grid gap-0.5'>
 			{expanded && projectDivider}
@@ -199,12 +200,12 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 	}
 
 	const projectList = (
-		<section aria-label='Проекты' className={expanded ? 'flex min-h-40 flex-1 flex-col border-t border-slate-200 pt-2 dark:border-neutral-800' : 'shrink-0'}>
+		<section aria-label='Проекты' className={expanded ? `flex min-h-40 flex-1 flex-col border-t pt-2 ${dividerBorder}` : 'shrink-0'}>
 			<button type='button' id='workspace-projects' className={`${menuAction} shrink-0`} aria-label='Проекты' aria-controls={`${sidebarId}-projects`} aria-expanded={showProjects} disabled={!expanded} title='Проекты' onClick={() => setProjectsExpanded(value => !value)}>
 				{menuIcon(Folder, iconSize)}{expanded && <span className='flex-1'>Проекты</span>}
 				{expanded && <ChevronDown size={16} aria-hidden='true' className={`shrink-0 motion-safe:transition-transform ${showProjects ? '' : '-rotate-90'}`} />}
 			</button>
-			<div id={`${sidebarId}-projects`} hidden={!expanded} className='app-scroll ml-3 border-l border-slate-200 px-2 dark:border-neutral-800'>
+			<div id={`${sidebarId}-projects`} hidden={!expanded} className={`app-scroll ml-3 border-l px-2 ${dividerBorder}`}>
 				{(legacyAvailable || (!sortedProjects.length && !projectId)) && (
 					<div className='project-list-row' inert={!showProjects}>
 						<div>

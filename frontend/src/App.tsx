@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { checkSession, recordActivity, useAuth } from './api/authApi'
+import { syncThemeColor } from './components/changeTheme'
 import Layout from './components/layout/Layout'
 import ScrollToTop from './components/ScrollToTop'
 import { ErrorPage } from './components/ui/ErrorPage'
@@ -80,10 +81,7 @@ function App() {
 	useLayoutEffect(() => {
 		document.documentElement.classList.toggle('dark', isDark)
 		document.documentElement.classList.toggle('light', !isDark)
-		const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-		if (themeColor) {
-			themeColor.content = getComputedStyle(document.documentElement).getPropertyValue('--app-theme-color').trim()
-		}
+		syncThemeColor()
 	}, [isDark])
 
 	useEffect(() => {
