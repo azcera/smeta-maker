@@ -84,15 +84,20 @@ export const uploadSmeta = async (file: Buffer) => {
 			return
 		}
 
+		const combined = !number && label === 'транспортные расходы и вынос, уборка мусора'
 		const transport = !number && label === 'транспортные расходы'
 		const trash = !number && /^(?:вынос, )?уборка мусора$/.test(label)
-		if (transport || trash) {
+		if (combined || transport || trash) {
 			const cost = getNumber(priceCell)
 			if (cost === undefined) rowError(rowNum, 'Не удалось прочитать сумму дополнительных расходов.')
-			if (transport ? transportCost !== undefined : trashCost !== undefined) {
+			if (((transport || combined) && transportCost !== undefined) || ((trash || combined) && trashCost !== undefined)) {
 				rowError(rowNum, 'Найдена повторная строка дополнительных расходов.')
 			}
-			if (transport) transportCost = cost
+			if (combined) {
+				const parts = priceCell.formula?.match(/^(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)$/)
+				transportCost = parts ? Math.min(Number(parts[1]), cost) : 0
+				trashCost = Number((cost - transportCost).toFixed(2))
+			} else if (transport) transportCost = cost
 			else trashCost = cost
 			return
 		}

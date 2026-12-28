@@ -79,9 +79,10 @@ for (const includePlaceTotals of [true, false]) {
 		const book = new ExcelJS.Workbook()
 		await book.xlsx.load(xlsxBuffer)
 		const sheet = book.getWorksheet(1)
-		const end = includePlaceTotals ? 17 : 15
+		const end = includePlaceTotals ? 16 : 14
 		assert.equal(sheet.getCell('F10').formula, 'D10*E10')
-		assert.equal(sheet.getCell('F' + end).formula, includePlaceTotals ? 'SUM(F11,F14,F15,F16)' : 'SUM(F10:F10,F12:F12,F13,F14)')
+		assert.equal(sheet.getCell('E' + (end - 1)).formula, '17+5')
+		assert.equal(sheet.getCell('F' + end).formula, includePlaceTotals ? 'SUM(F11,F14,F15)' : 'SUM(F10:F10,F12:F12,F13)')
 		assert.equal(sheet.getCell('F' + end).result, 522)
 		assert.equal(preview.rows[end - 1].cells.at(-1).text, '522\u00a0₽')
 		assert.deepEqual(await app.uploadSmeta(xlsxBuffer), data)

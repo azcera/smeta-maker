@@ -30,7 +30,7 @@ export function exportPayload(project: ProjectData) {
 		object: objectName,
 		places: Object.fromEntries(worksByPlace),
 		includePlaceTotals,
-		transportCost: isTransportCost && transportCost !== 0 ? transportCost : undefined,
-		trashCost: isTrashCost && trashCost !== 0 ? trashCost : undefined
+		transportCost: isTransportCost ? transportCost : undefined,
+		trashCost: isTrashCost ? trashCost : undefined
 	}
 }

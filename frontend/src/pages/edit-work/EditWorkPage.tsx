@@ -90,7 +90,7 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 	}, [isNew, isReplacing])
 
 	useEffect(() => {
-		if (step !== 'search' || isReplacing || (showTour && window.matchMedia('(pointer: coarse)').matches)) return
+		if (step !== 'search' || isReplacing || showTour) return
 		// только если поле реально в DOM; на iOS после navigate
 		// надёжнее фокусировать по клику «Новая работа», но delay помогает
 		const t = setTimeout(() => {
@@ -189,6 +189,12 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 
 		if (isNew) {
 			addWork(placeId, workData)
+			if (showTour && activeProjectId === trainingProjectId) {
+				addWork(placeId, {
+					name: workData.name === 'Подготовка помещения' ? 'Защита пола' : 'Подготовка помещения',
+					unit: 'комплекс', quantity: 1, price: 500, fromDb: false
+				})
+			}
 		} else {
 			updateWork(placeId, existing.id, workData)
 		}

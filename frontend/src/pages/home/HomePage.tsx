@@ -85,7 +85,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 	const addRoom = () => draft ? setShowNameDialog(true) : setShowAddPlace(true)
 
 	const addButton = (
-		<button id="addPlaceButton" onClick={addRoom} className={`${primaryActionClass} shrink-0 self-stretch sm:self-center`}>
+		<button id="addPlaceButton" onClick={addRoom} className={`${primaryActionClass} shrink-0 max-md:mt-4 max-md:w-full`}>
 			<Plus size={20} />Добавить помещение
 		</button>
 	)
@@ -94,7 +94,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 		<div
 			id='homePage'
 			data-sorting={(!desktop && isReorder) || undefined}
-			className={`workspace-page max-w-md lg:max-w-4xl xl:max-w-5xl mx-auto flex flex-col h-full overflow-hidden relative w-full ${
+			className={`workspace-page flex flex-col h-full overflow-hidden relative w-full ${
 				isDark ? 'bg-neutral-950' : 'bg-white'
 			}`}
 			style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
@@ -116,7 +116,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 						</button>
 					)}
 				</h1>
-				{desktop && !draft && !showTour && (
+				{desktop && !draft && (
 					<>
 						{workCount > 0 && (
 							<button aria-label="Экспорт" id="generate-estimate" className={secondaryActionClass} disabled={saving} onClick={() => save(projectPath)}>
@@ -128,10 +128,10 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 						</Link>
 					</>
 				)}
-				{!empty && !isReorder && (!desktop || showTour) && <AiChatLink to={aiPath} onClick={() => setIsReorder(false)} />}
+				{!empty && !isReorder && !desktop && <AiChatLink to={aiPath} onClick={() => setIsReorder(false)} />}
 				{desktop && !empty && addButton}
 			</header>
-			{!draft && <div id='reorder-tour-slot' className='tour-slot mx-4 empty:hidden' />}
+			{!draft && <div id='home-tour-slot' className='tour-slot mx-4 empty:hidden' />}
 			<div
 				ref={scrollContainerRef}
 				className={`app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 ${desktop || empty ? 'pb-6 lg:px-7' : 'mobile-estimate-list'}`}
@@ -164,7 +164,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 			</div>
 
 			{!empty && (desktop ? (
-				<footer className='flex shrink-0 items-center justify-between gap-4 border-t border-slate-200 px-4 py-4 font-semibold lg:px-7 dark:border-neutral-800'>
+				<footer className='flex min-h-[calc(4.5rem+1px)] shrink-0 items-center justify-between gap-4 border-t border-slate-200 px-4 py-3 font-semibold lg:px-7 dark:border-neutral-800'>
 					<span>Итого по проекту</span>
 					<span className='text-xl tabular-nums'>{total.toLocaleString('ru-RU')} ₽</span>
 				</footer>
@@ -172,7 +172,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 				<BottomActionBar
 					scrollRef={scrollContainerRef}
 					total={total}
-					canEdit={!showTour && (workCount > 0 || isReorder)}
+					canEdit={workCount > 0 || isReorder}
 					editing={isReorder}
 					onToggle={() => setIsReorder(!isReorder)}
 				/>
@@ -189,6 +189,7 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 					onClose={() => setShowNameDialog(false)}
 					onSave={draft ? createProjectAndAddPlace : name => {
 						setObjectName(name)
+						if (showTour) useSmetaStore.getState().setTourStep(1)
 						setShowNameDialog(false)
 						document.getElementById('project-name-button')?.focus()
 					}}

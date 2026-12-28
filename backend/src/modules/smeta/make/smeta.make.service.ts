@@ -62,13 +62,15 @@ export const generateSmeta = async (body: GenerateSmetaBody) => {
 	}
 
 	// Дополнительные расходы
-	const expenses = [
-		['ТРАНСПОРТНЫЕ РАСХОДЫ', transportCost],
-		['ВЫНОС, УБОРКА МУСОРА', trashCost]
-	] as const
-	for (const [description, price] of expenses) {
-		if (!price) continue
-		writeItem(sheet.getRow(currentRow), { name: description, unit: 'комплекс', quantity: 1, price })
+	const combined = transportCost !== undefined && trashCost !== undefined
+	const price = (transportCost ?? 0) + (trashCost ?? 0)
+	if (price || combined) {
+		const name = combined
+			? 'ТРАНСПОРТНЫЕ РАСХОДЫ И ВЫНОС, УБОРКА МУСОРА'
+			: transportCost ? 'ТРАНСПОРТНЫЕ РАСХОДЫ' : 'ВЫНОС, УБОРКА МУСОРА'
+		const row = sheet.getRow(currentRow)
+		writeItem(row, { name, unit: 'комплекс', quantity: 1, price })
+		if (combined) row.getCell(5).value = { formula: `${transportCost}+${trashCost}`, result: price }
 		grandTotal += price
 		totalParts.push(`F${currentRow}`)
 		currentRow++

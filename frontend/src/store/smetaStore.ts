@@ -155,7 +155,7 @@ export const useSmetaStore = create<SmetaStore>()(
 				const state = get()
 				if (state.activeProjectId === id) return
 				const data = id === trainingProjectId && state.showTour
-					? { ...emptyProject, objectName: 'Учебный объект' }
+					? { ...emptyProject, objectName: 'Учебный объект', includePlaceTotals: false }
 					: state.projects[id]?.data
 				if (data) set({
 					...data,

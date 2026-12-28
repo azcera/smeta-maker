@@ -30,8 +30,7 @@ const maxWidthPercent = 25
 const railAction = iconActionClass
 const menuRow = `${controlClass} flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm leading-tight font-semibold`
 const activeAction = 'aria-[current=page]:bg-blue-100 aria-[current=page]:text-blue-950 dark:aria-[current=page]:bg-blue-950 dark:aria-[current=page]:text-blue-200'
-const projectRow = `${controlClass} no-touch-selection flex min-h-12 min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-medium`
-const currentProjectTone = 'text-blue-950 hover:bg-blue-200/70 dark:text-blue-100 dark:hover:bg-blue-900/70'
+const projectRow = `${controlClass} no-touch-selection flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl py-2 text-sm font-semibold`
 
 function menuIcon(Icon: LucideIcon, size = 20) {
 	return <Icon size={size} className='shrink-0' aria-hidden='true' />
@@ -119,7 +118,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 	const themeLabel = isDark ? 'Включить светлую тему' : 'Включить тёмную тему'
 	const menuAction = `${expanded ? `${menuRow} ${quietToneClass}` : railAction} ${activeAction}`
 	const projectAction = expanded
-		? `${menuRow} ${currentProjectTone} aria-[current=page]:bg-blue-200 dark:aria-[current=page]:bg-blue-900`
+		? `${controlClass} ${quietToneClass} flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-[13px] font-medium [&_svg]:text-blue-600 dark:[&_svg]:text-blue-300`
 		: menuAction
 	const createAction = expanded
 		? `${menuRow} ${surfaceClass}`
@@ -130,7 +129,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 	const iconSize = expanded ? 18 : 20
 	const dividerBorder = mobile ? 'border-slate-100 dark:border-neutral-800' : 'border-slate-200 dark:border-neutral-800'
 	const appTools = (
-		<div role='group' aria-label='Приложение' className={`mt-auto grid shrink-0 gap-1 border-t pt-2 ${dividerBorder} ${expanded ? 'grid-cols-3' : ''}`}>
+		<div role='group' aria-label='Приложение' className={`mt-auto grid shrink-0 gap-1 ${dividerBorder} ${mobile ? 'grid-cols-3 border-t pt-2' : expanded ? 'workspace-tools grid-cols-3 border-t px-2 py-3' : 'workspace-tools px-2 pb-3'}`}>
 			<button type='button' aria-label='Обучение' title='Обучение' className={appAction} onClick={() => playTour(navigate)}>
 				{menuIcon(CircleHelp, iconSize)}
 				{expanded && 'Обучение'}
@@ -139,6 +138,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 				{menuIcon(isDark ? Sun : Moon, iconSize)}
 				{expanded && 'Тема'}
 			</button>
+			{!mobile && !expanded && <div className={`-mx-2 my-2 border-t ${dividerBorder}`} />}
 			<button type='button' aria-label='Выход' title='Выход' disabled={pending} className={appAction} onClick={() => {
 				if (drawerOpen) closeDrawer()
 				void run(signOut)
@@ -149,12 +149,12 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 		</div>
 	)
 
-	const projectActions = projectPath && (mobile || showTour || location.pathname !== projectPath) && (
-		<div role='group' aria-label='Действия с проектом' className='project-tools flex flex-wrap gap-0.5'>
+	const projectActions = projectPath && (mobile || location.pathname !== projectPath) && (
+		<div role='group' aria-label='Действия с проектом' className={`project-tools flex flex-wrap gap-0.5 ${expanded ? 'border-t border-slate-200 pt-1 dark:border-[#343a43]' : ''}`}>
 			<button id='settingsButton' type='button' onClick={() => navigate(`${projectPath}/settings`)}
 				aria-current={location.pathname === `${projectPath}/settings` ? 'page' : undefined}
 				aria-label='Настройки проекта' title='Настройки проекта' className={`${projectAction} no-touch-selection`}>
-				{menuIcon(Settings, iconSize)}
+				{menuIcon(Settings, expanded ? 16 : iconSize)}
 				{expanded && 'Настройки'}
 			</button>
 			<button
@@ -169,7 +169,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 					save(projectPath)
 				}}
 			>
-				{menuIcon(Download, iconSize)}
+				{menuIcon(Download, expanded ? 16 : iconSize)}
 				{expanded && (saving ? 'Создание…' : 'Экспорт')}
 			</button>
 		</div>
@@ -178,14 +178,14 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 	function renderProject(id: string, name: string, updatedAt?: number) {
 		const current = id === projectId
 		return (
-			<li key={id} inert={!current && !showProjects} className={current ? 'space-y-1 rounded-xl bg-blue-100 p-1 dark:bg-blue-950' : 'project-list-row'}>
+			<li key={id} inert={!current && !showProjects} className={current ? 'rounded-xl border border-slate-300 bg-white px-2 py-1 dark:border-[#333c49] dark:bg-[#1a1e24]' : 'project-list-row'}>
 				<div className='min-w-0'>
-					<ProjectLink projectId={id} name={name} title={name} className={`${projectRow} ${current ? currentProjectTone : quietToneClass}`}>
-						<FileText size={17} className="shrink-0" />
-						<span className="min-w-0 flex-1 @min-[20rem]:flex items-center justify-between gap-2">
-							<span className="block truncate">{name.trim() || 'Без названия'}</span>
+					<ProjectLink projectId={id} name={name} title={name} className={`${projectRow} ${current ? 'px-1' : `px-3 ${quietToneClass}`}`}>
+						<FileText size={17} className={`shrink-0 ${current ? 'text-blue-600 dark:text-blue-300' : 'text-slate-500 dark:text-neutral-400'}`} />
+						<span className="min-w-0 flex-1">
+							<span className="block truncate text-slate-900 dark:text-neutral-200">{name.trim() || 'Без названия'}</span>
 							{updatedAt !== undefined && (
-								<time dateTime={new Date(updatedAt).toISOString()} className='block truncate text-xs text-slate-600 dark:text-neutral-400'>
+								<time dateTime={new Date(updatedAt).toISOString()} className='mt-0.5 block truncate text-[11px] font-medium text-slate-600 dark:text-neutral-400'>
 									{projectDate.format(updatedAt)}
 								</time>
 							)}
@@ -256,8 +256,8 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 					}`}
 				>
 					<header
-						className={`shrink-0 py-2 ${mobile ? 'px-4' : 'border-b border-slate-200 px-2 dark:border-neutral-800'}`}
-						style={mobile ? { paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))' } : undefined}
+						className={`shrink-0 ${mobile ? 'px-4 py-2' : 'app-header border-b border-slate-200 px-2 dark:border-neutral-800'}`}
+						style={mobile ? { paddingTop: 'calc(1rem + env(safe-area-inset-top, 0px))' } : undefined}
 					>
 						<div className='flex items-center gap-1'>
 							{expanded && (
@@ -303,8 +303,9 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 
 						{projectList}
 						{!expanded && projectActions}
-						{appTools}
+						{mobile && appTools}
 					</nav>
+					{!mobile && appTools}
 				</aside>
 
 				{docked && (

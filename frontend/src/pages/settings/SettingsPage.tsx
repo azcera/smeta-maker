@@ -29,13 +29,14 @@ export default function SettingsPage() {
 	const projectPath = useProjectPath()
 	const [searchParams] = useSearchParams()
 	const inputNameRef = useRef<HTMLInputElement>(null)
+	const transportAtFocus = useRef(0)
 	const [clearOpen, setClearOpen] = useState(false)
 	const {
 		objectName, setObjectName, importedTable,
 		isTransportCost, setIsTransportCost, transportCost, setTransportCost,
 		isTrashCost, setIsTrashCost, trashCost, setTrashCost,
 		includePlaceTotals, setIncludePlaceTotals, isSearchMethod, setIsSearchMethod,
-		error, loading, fileInputRef, handleFileChange, handleCostChange, places
+		error, loading, fileInputRef, handleFileChange, places, updateProject
 	} = useSettings()
 
 	useEffect(() => {
@@ -47,6 +48,14 @@ export default function SettingsPage() {
 		inputNameRef.current?.focus()
 	}, [searchParams])
 
+	const combined = isTransportCost && isTrashCost
+	const totalCost = Number((transportCost + trashCost).toFixed(2))
+
+	function setTotalCost(total: number) {
+		const transport = Math.min(transportAtFocus.current, total)
+		updateProject({ transportCost: transport, trashCost: Number((total - transport).toFixed(2)) })
+	}
+
 	const canClear = Boolean(places.length || importedTable || isTransportCost || isTrashCost)
 
 	return (
@@ -56,6 +65,7 @@ export default function SettingsPage() {
 				title='Настройки проекта'
 				subtitle={objectName.trim() || undefined}
 			/>
+			<div id='settings-tour-slot' className='tour-slot mx-4' />
 			<div className='app-scroll min-h-0 flex-1 px-4 pb-[calc(1rem+var(--app-safe-bottom))] lg:px-7'>
 				<div className='mx-auto grid max-w-5xl gap-4 pt-4 min-[1200px]:grid-cols-2 min-[1200px]:items-start'>
 					<div className='space-y-4'>
@@ -89,8 +99,9 @@ export default function SettingsPage() {
 									checked={isTransportCost}
 									onToggle={setIsTransportCost}
 									title='Транспортные расходы'
-									inputValue={transportCost.toString()}
-									onInputChange={event => handleCostChange(event, setTransportCost)}
+									hideInput={combined}
+									inputValue={transportCost}
+									onInputChange={setTransportCost}
 								/>
 								<Switcher
 									icon={TrashBag}
@@ -98,8 +109,10 @@ export default function SettingsPage() {
 									checked={isTrashCost}
 									onToggle={setIsTrashCost}
 									title='Вынос мусора'
-									inputValue={trashCost.toString()}
-									onInputChange={event => handleCostChange(event, setTrashCost)}
+									combined={combined}
+									inputValue={combined ? totalCost : trashCost}
+									onInputFocus={() => { transportAtFocus.current = transportCost }}
+									onInputChange={combined ? setTotalCost : setTrashCost}
 								/>
 							</div>
 						</SettingsSection>

@@ -214,7 +214,7 @@ export default function WorkItem({
 						disabled={!canReorder}
 						aria-hidden={!canReorder}
 						title='Перетащите для изменения порядка'
-						className='ui-control work-tool grid size-12 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-600 hover:bg-slate-100 [-webkit-touch-callout:none] dark:text-neutral-300 dark:hover:bg-neutral-800'
+						className='ui-control work-tool grid size-12 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-600 [-webkit-touch-callout:none] dark:text-neutral-300'
 					>
 						<GripVertical size={21} aria-hidden='true' />
 					</button>
@@ -273,7 +273,7 @@ export default function WorkItem({
 						onPointerMove={cancelMovedDeletePress}
 						onPointerUp={finishDeletePress}
 						onPointerCancel={() => { deletePress.current = null }}
-						className='work-swipe-delete absolute top-0 right-0 bottom-0 my-auto flex h-12 w-25 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-2 text-sm font-semibold text-white hover:bg-red-800'
+						className='work-swipe-delete absolute top-0 right-0 bottom-0 my-auto flex h-12 w-25 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-2 text-sm font-semibold text-white'
 					>
 						<Trash2 size={20} aria-hidden='true' />
 						Удалить
@@ -288,7 +288,7 @@ export default function WorkItem({
 						disabled={!canReorder}
 						aria-hidden={!canReorder}
 						onClick={deleteWork}
-						className='ui-control work-tool grid size-12 shrink-0 place-items-center rounded-xl text-red-700 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-950'
+						className='ui-control work-tool grid size-12 shrink-0 place-items-center rounded-xl text-red-700 dark:text-red-400'
 					>
 						<Trash2 size={20} aria-hidden='true' />
 					</button>

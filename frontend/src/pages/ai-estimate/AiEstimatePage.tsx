@@ -3,7 +3,9 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useSmetaStore } from '../../store/smetaStore'
 import { Header } from '../../components/layout/Header'
+import { trackWorkspaceFooter } from '../../components/layout/workspaceMode'
 import { SelectComponent } from '../../components/SelectComponent'
+import { DecimalInput } from '../../components/ui/DecimalInput'
 import { fieldClass, iconActionClass, primaryActionClass, secondaryActionClass, surfaceClass } from '../../components/ui/buttonStyles'
 import { buildDraft, formatMoney } from './aiDraft'
 import type { AiReply } from './aiDraft'
@@ -91,7 +93,7 @@ function DraftReview({ session, newProject }: { session: ChatSession; newProject
 						{selection === 'manual' && (
 							<label className='block space-y-1 text-sm'>
 								<span className='block'>Цена за {operation.unit ?? existing?.unit ?? 'ед.'}, ₽</span>
-								<input className={`${field} w-full py-2`} type='text' inputMode='decimal' value={choice?.manualPrice ?? ''} disabled={busy} onChange={event => chooseRate(index, { value: 'manual', manualPrice: event.target.value })} />
+								<DecimalInput className={`${field} w-full py-2`} value={choice?.manualPrice ?? ''} disabled={busy} onValueChange={manualPrice => chooseRate(index, { value: 'manual', manualPrice })} />
 							</label>
 						)}
 					</div>
@@ -228,6 +230,7 @@ export default function AiEstimatePage() {
 					</div>
 				}
 			/>
+			<div id='chat-tour-slot' className='tour-slot mx-4' />
 			<dialog ref={historyDialog} id={historyId} aria-labelledby={historyTitle}
 				className={`${panel} chat-history-dialog overflow-hidden text-slate-900 shadow-2xl dark:text-white`}
 				onClose={() => {
@@ -317,7 +320,7 @@ export default function AiEstimatePage() {
 					{error && <p role='alert' className='text-sm text-red-700 dark:text-red-400'>{error}</p>}
 				</div>
 				{historyError && <p role='alert' className='px-4 pb-2 text-sm text-red-700 dark:text-red-400'>{historyError}</p>}
-				<form className='app-bottom-bar flex shrink-0 items-end gap-2 border-t border-slate-200 dark:border-neutral-800' onSubmit={event => { event.preventDefault(); void sendChatMessage() }}>
+				<form ref={welcome ? undefined : trackWorkspaceFooter} className='app-bottom-bar flex shrink-0 items-end gap-2 border-t border-slate-200 dark:border-neutral-800' onSubmit={event => { event.preventDefault(); void sendChatMessage() }}>
 					<textarea ref={requestInput} className={`${field} max-h-[min(9rem,calc(var(--app-height,100dvh)/4))] min-h-12 min-w-0 flex-1 field-sizing-content resize-none overflow-y-auto py-[13px] text-base leading-5`} aria-label='Сообщение Сметовику' placeholder={welcome ? 'Например, кухня 12 м², высота потолка 2,7 м…' : 'Напишите сообщение'} rows={1} maxLength={4000} value={text} onChange={event => setChatText(event.target.value)}
 						onKeyDown={event => {
 							if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return

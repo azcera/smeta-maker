@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
-import { useId, type ChangeEvent } from 'react'
+import { useId } from 'react'
+import { DecimalInput } from '../../../components/ui/DecimalInput'
 import { controlClass, fieldClass } from '../../../components/ui/buttonStyles'
 
 interface Props {
@@ -8,12 +9,16 @@ interface Props {
 	description?: string
 	checked: boolean
 	onToggle: (value: boolean) => void
-	inputValue?: string
-	onInputChange?: (event: ChangeEvent<HTMLInputElement>) => void
+	hideInput?: boolean
+	combined?: boolean
+	onInputFocus?: () => void
+	inputValue?: number
+	onInputChange?: (value: number) => void
 }
 
-export default function Switcher({ icon: Icon, title, description, checked, onToggle, inputValue, onInputChange }: Props) {
+export default function Switcher({ icon: Icon, title, description, checked, onToggle, hideInput, combined, onInputFocus, inputValue, onInputChange }: Props) {
 	const inputId = useId()
+	const visible = checked && !hideInput
 	return (
 		<div className='py-2'>
 			<div className='flex items-center gap-3'>
@@ -37,20 +42,21 @@ export default function Switcher({ icon: Icon, title, description, checked, onTo
 					</span>
 				</button>
 			</div>
-			{checked && inputValue !== undefined && (
-				<div className='enter-options mt-2 flex items-center justify-between gap-3 pl-12'>
-					<label htmlFor={inputId} className='text-xs text-slate-600 dark:text-neutral-400'>Сумма, ₽</label>
-					<input
-						id={inputId}
-						type='number'
-						aria-label={`${title}, ₽`}
-						step='any'
-						inputMode='decimal'
-						min='0'
-						value={inputValue}
-						onChange={onInputChange}
-						className={`${fieldClass} min-w-0 max-w-32`}
-					/>
+			{inputValue !== undefined && (
+				<div inert={!visible} className={`grid motion-safe:transition-[grid-template-rows,opacity] duration-200 ${visible ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+					<div className='overflow-hidden'>
+						<div className='flex items-center justify-between gap-3 pt-2 pl-12'>
+							<label key={String(combined)} htmlFor={inputId} className='enter-options text-xs text-slate-600 dark:text-neutral-400'>{combined ? 'Общая сумма' : 'Сумма'}, ₽</label>
+							<DecimalInput
+								id={inputId}
+								onFocus={onInputFocus}
+								aria-label={combined ? 'Общая сумма, ₽' : `${title}, ₽`}
+								value={inputValue}
+								onValueChange={value => onInputChange?.(Number(value))}
+								className={`${fieldClass} min-w-0 max-w-32`}
+							/>
+						</div>
+					</div>
 				</div>
 			)}
 		</div>

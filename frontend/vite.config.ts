@@ -25,8 +25,8 @@ export default defineConfig(({ mode }) => {
 				manifest: {
 					name: 'Сметовик',
 					short_name: 'Сметовик',
-					theme_color: '#141414',
-					background_color: '#141414',
+					theme_color: '#0b0c0e',
+					background_color: '#0b0c0e',
 					display: 'standalone',
 					orientation: 'portrait-primary',
 					start_url: '/',

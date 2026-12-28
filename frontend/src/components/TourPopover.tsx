@@ -66,16 +66,33 @@ export function TourPopover({ target, children }: { target: HTMLElement | null; 
 
 	useLayoutEffect(() => {
 		const bounds = boundsRef.current
+		const layer = bounds?.parentElement
 		const card = cardRef.current
 		const spotlight = spotlightRef.current
-		if (!bounds || !card || !spotlight) return
+		if (!bounds || !layer || !card || !spotlight) return
 
 		let frame = 0
+		let previous: DOMRect | undefined
+		function invalidatePosition() {
+			previous = undefined
+		}
+
+		function trackPosition() {
+			if (!target) return
+			const rect = target.getBoundingClientRect()
+			// A layout shift or transform can move the target without resizing it.
+			if (rect.x !== previous?.x || rect.y !== previous.y ||
+				rect.width !== previous.width || rect.height !== previous.height) {
+				previous = rect
+				update()
+			}
+			frame = requestAnimationFrame(trackPosition)
+		}
+
 		function update() {
-			frame = 0
-			if (!bounds || !card || !spotlight) return
+			if (!bounds || !layer || !card || !spotlight) return
 			const boundary = bounds.getBoundingClientRect()
-			const rect = target && visibleBounds(target, boundary)
+			const rect = target && visibleBounds(target, layer.getBoundingClientRect())
 			const visible = rect && rect.width > 4 && rect.height > 4
 			const size = card.getBoundingClientRect()
 			const position = visible
@@ -98,22 +115,16 @@ export function TourPopover({ target, children }: { target: HTMLElement | null; 
 			card.style.visibility = 'visible'
 		}
 
-		function schedule() {
-			if (!frame) frame = requestAnimationFrame(update)
-		}
-
-		update()
-		const observer = new ResizeObserver(schedule)
+		if (target) trackPosition()
+		else update()
+		const observer = new ResizeObserver(update)
 		observer.observe(bounds)
 		observer.observe(card)
-		if (target) observer.observe(target)
-		window.addEventListener('scroll', schedule, { capture: true, passive: true })
-		window.visualViewport?.addEventListener('scroll', schedule)
+		window.addEventListener('scroll', invalidatePosition, true)
 		return () => {
 			cancelAnimationFrame(frame)
 			observer.disconnect()
-			window.removeEventListener('scroll', schedule, true)
-			window.visualViewport?.removeEventListener('scroll', schedule)
+			window.removeEventListener('scroll', invalidatePosition, true)
 		}
 	}, [target])
 

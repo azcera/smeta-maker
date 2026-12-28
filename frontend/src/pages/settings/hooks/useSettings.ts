@@ -51,33 +51,12 @@ export function useSettings() {
 		}
 	}
 
-	const handleCostChange = (
-		e: ChangeEvent<HTMLInputElement>,
-		setCost: (value: number) => void
-	) => {
-		let inputValue = e.target.value
-		if (inputValue.length > 1 && inputValue.startsWith('0')) {
-			inputValue = inputValue.replace(/^0+/, '')
-		}
-		if (inputValue === '00') return
-
-		let numericValue = Number(inputValue)
-		if (numericValue < 0) numericValue = 0
-
-		if (inputValue === '' || !Number.isFinite(numericValue)) {
-			setCost(0)
-		} else {
-			setCost(numericValue)
-		}
-	}
-
 	return {
 		error,
 		setError,
 		loading,
 		fileInputRef,
 		handleFileChange,
-		handleCostChange,
 		...store
 	}
 }

@@ -70,9 +70,8 @@ export default function Layout() {
 
 	function closePreview() {
 		setEstimate(null)
-		const { showTour, tourStep } = useSmetaStore.getState()
-		if (showTour && tourStep === 5 && mode !== 'dock') {
-			setDrawerLocation(location.key)
+		if (showTour) {
+			setDrawerLocation(null)
 			return
 		}
 		requestAnimationFrame(() => document.getElementById(desktop ? 'generate-estimate' : 'mobile-menu-button')?.focus({ preventScroll: true }))

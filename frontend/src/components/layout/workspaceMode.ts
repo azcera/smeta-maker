@@ -28,3 +28,18 @@ export const MobileMenuContext = createContext<{ open: () => void; expanded: boo
 export function useDesktopWorkspace() {
 	return useContext(WorkspaceContext)
 }
+
+// Keep the menu divider level with a growing chat input or export status.
+export function trackWorkspaceFooter(footer: HTMLElement | null) {
+	const workspace = footer?.closest('.workspace-content')?.parentElement
+	if (!footer || !workspace) return
+
+	const observer = new ResizeObserver(() => {
+		if (footer.offsetHeight) workspace.style.setProperty('--workspace-footer-height', `${footer.offsetHeight}px`)
+	})
+	observer.observe(footer)
+	return () => {
+		observer.disconnect()
+		workspace.style.removeProperty('--workspace-footer-height')
+	}
+}

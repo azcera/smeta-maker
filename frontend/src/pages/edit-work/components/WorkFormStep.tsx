@@ -1,8 +1,9 @@
 import { ArrowLeftRight, Check, Plus } from 'lucide-react'
-import { useState, type RefObject, type SubmitEvent } from 'react'
+import type { RefObject, SubmitEvent } from 'react'
+import { DecimalInput } from '../../../components/ui/DecimalInput'
 import { Header } from '../../../components/layout/Header'
 import { SelectComponent } from '../../../components/SelectComponent'
-import { controlClass, fieldClass, primaryActionClass, surfaceClass } from '../../../components/ui/buttonStyles'
+import { controlClass, fieldClass, surfaceClass } from '../../../components/ui/buttonStyles'
 import { useSmetaStore } from '../../../store/smetaStore'
 
 interface WorkFormStepProps {
@@ -41,16 +42,12 @@ export function WorkFormStep({
 }: WorkFormStepProps) {
 	const { dbUnits } = useSmetaStore()
 
-	const [inputValue, setInputValue] = useState<string>(
-		quantity ? String(quantity) : ''
-	)
-
 	const fixedPrice = unit === 'комплекс'
 	const amount = (fixedPrice ? 1 : quantity) * price
 	const labelClass = 'mb-2 block text-sm font-medium'
 
 	return (
-		<div id='editingPage' className='workspace-page mx-auto flex h-full min-h-0 w-full max-w-md flex-col overflow-hidden'>
+		<div id='editingPage' className='workspace-page flex h-full min-h-0 w-full flex-col overflow-hidden'>
 			<Header
 				subtitle={currentPlaceName}
 				selectableSubtitle
@@ -60,8 +57,8 @@ export function WorkFormStep({
 			<div id='work-form-tour-slot' className='tour-slot mx-4' />
 
 			<form onSubmit={onSubmit} className='flex min-h-0 w-full flex-1 flex-col'>
-				<div id='work-form-fields' className='app-scroll min-h-0 flex-1 p-4 lg:p-7'>
-					<div className='mx-auto max-w-2xl space-y-4'>
+				<div id='work-form-fields' className='app-scroll min-h-0 flex-1 p-4 md:flex-initial lg:px-7 lg:pt-7'>
+					<div className='space-y-4'>
 						<section className={`${surfaceClass} rounded-2xl p-4 sm:p-5`}>
 							<div className='mb-3 flex items-center justify-between gap-2'>
 								<label htmlFor='work-name' className='font-semibold'>Название работы</label>
@@ -103,20 +100,13 @@ export function WorkFormStep({
 								</div>
 								<div className='min-w-0'>
 									<label htmlFor='countInput' className={labelClass}>Количество</label>
-									<input
+									<DecimalInput
 										id='countInput'
 										ref={quantityRef}
 										disabled={fixedPrice}
-										type='number'
-										inputMode='decimal'
-										step='any'
-										min='0'
 										placeholder='0'
-										value={fixedPrice ? '1' : inputValue}
-										onChange={event => {
-											setInputValue(event.target.value)
-											setQuantity(Number(event.target.value))
-										}}
+										value={fixedPrice ? 1 : quantity || ''}
+										onValueChange={value => setQuantity(Number(value))}
 										className={fieldClass}
 									/>
 								</div>
@@ -125,15 +115,11 @@ export function WorkFormStep({
 										{fixedPrice ? 'Цена за комплекс' : `Цена за ${unit}`}
 									</label>
 									<div className='relative'>
-										<input
-											type='number'
+										<DecimalInput
 											id='work-price'
-											inputMode='decimal'
-											step='any'
-											min='0'
 											placeholder='0'
 											value={price || ''}
-											onChange={event => setPrice(Number(event.target.value))}
+											onValueChange={value => setPrice(Number(value))}
 											className={`${fieldClass} pr-10`}
 										/>
 										<span aria-hidden='true' className='pointer-events-none absolute inset-y-0 right-4 flex items-center text-slate-500 dark:text-neutral-400'>₽</span>
@@ -157,13 +143,15 @@ export function WorkFormStep({
 						</section>
 					</div>
 				</div>
-				<footer className='app-bottom-bar shrink-0 border-t border-slate-200 dark:border-neutral-800'>
-					<div className='mx-auto flex max-w-2xl justify-end'>
-						<button id='addWorkButton' type='submit' className={`${primaryActionClass} w-full md:w-auto md:px-6`}>
-							{isNew ? <Plus size={19} aria-hidden='true' /> : <Check size={19} aria-hidden='true' />}
-							{isNew ? 'Добавить работу' : 'Сохранить изменения'}
-						</button>
-					</div>
+				<footer className='app-bottom-bar flex shrink-0 justify-end border-slate-200 max-md:border-t md:pt-0! lg:px-7! dark:border-neutral-800'>
+					<button
+						id='addWorkButton'
+						type='submit'
+						className={`${controlClass} flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 font-semibold text-white shadow-sm hover:bg-blue-700 md:w-auto dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200`}
+					>
+						{isNew ? <Plus size={19} aria-hidden='true' /> : <Check size={19} aria-hidden='true' />}
+						{isNew ? 'Добавить работу' : 'Сохранить изменения'}
+					</button>
 				</footer>
 			</form>
 		</div>
