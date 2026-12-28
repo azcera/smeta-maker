@@ -103,6 +103,9 @@ if (production) {
 	app.get(
 		[
 			'/',
+			'/ai',
+			'/catalog/rates',
+			'/catalog/rates/category',
 			'/projects',
 			'/projects/*rest',
 			'/settings',

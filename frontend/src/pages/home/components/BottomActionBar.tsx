@@ -1,51 +1,66 @@
-import { Check } from 'lucide-react'
-import { primaryActionClass } from '../../../components/ui/buttonStyles'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { controlClass } from '../../../components/ui/buttonStyles'
 
 interface BottomActionBarProps {
+	scrollRef: RefObject<HTMLDivElement | null>
 	total: number
-	showTotal: boolean
-	isReorder: boolean
-	onFinishReorder: () => void
+	canEdit: boolean
+	editing: boolean
+	onToggle: () => void
 }
 
-export function BottomActionBar({
-	total,
-	showTotal,
-	isReorder,
-	onFinishReorder
-}: BottomActionBarProps) {
-	const formattedTotal = `${total.toLocaleString('ru-RU')} ₽`
+export function BottomActionBar({ scrollRef, total, canEdit, editing, onToggle }: BottomActionBarProps) {
+	const barRef = useRef<HTMLElement>(null)
+	const [scrolling, setScrolling] = useState(false)
+
+	useEffect(() => {
+		const list = scrollRef.current
+		const bar = barRef.current
+		if (!list || !bar) return
+
+		// Reserve the last row's clearance even when the bar slides off screen.
+		const observer = new ResizeObserver(() => {
+			list.style.setProperty('--total-height', `${bar.offsetHeight}px`)
+		})
+		observer.observe(bar)
+
+		let timer: ReturnType<typeof setTimeout>
+		function onScroll() {
+			setScrolling(true)
+			clearTimeout(timer)
+			timer = setTimeout(() => setScrolling(false), 180)
+		}
+		list.addEventListener('scroll', onScroll, { passive: true })
+		return () => {
+			clearTimeout(timer)
+			list.removeEventListener('scroll', onScroll)
+			observer.disconnect()
+			list.style.removeProperty('--total-height')
+		}
+	}, [scrollRef])
 
 	return (
-		<footer className='pointer-events-none absolute inset-x-0 bottom-0 z-30'>
-			<div
-				className='flex items-center justify-end px-3 min-[360px]:px-4'
-				style={{
-					paddingBottom: 'max(env(safe-area-inset-bottom), 8px)'
-				}}
-			>
-				<div
-					aria-hidden={!showTotal}
-					className={`absolute bottom-full left-1/2 mb-3 flex min-h-12 max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-2xl bg-slate-200 px-3 text-sm whitespace-nowrap text-slate-700 dark:bg-neutral-800 dark:text-neutral-200 motion-safe:transition-[opacity,translate] motion-safe:duration-180 motion-safe:ease-out ${
-						showTotal ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
-					}`}
-				>
-					<span>Итого</span>
-					<span className='truncate font-semibold text-slate-900 dark:text-white'>{formattedTotal}</span>
-				</div>
-
-				{isReorder && (
-					<button
-						type='button'
-						id='saveReorder'
-						onClick={onFinishReorder}
-						className={`pointer-events-auto flex-1 ${primaryActionClass}`}
-					>
-						<Check size={22} aria-hidden='true' />
-						Сохранить изменения
-					</button>
-				)}
+		<footer
+			ref={barRef}
+			inert={scrolling}
+			className='mobile-total absolute inset-x-4 bottom-0 z-30 flex items-center justify-between gap-2 rounded-2xl border pl-4 pr-1 text-sm'
+		>
+			<div className='flex min-h-12 min-w-0 flex-wrap items-center gap-x-1 py-1'>
+				<span>Итого</span>
+				<span className='min-w-0 wrap-anywhere font-semibold tabular-nums text-slate-900 dark:text-neutral-200'>
+					{total.toLocaleString('ru-RU')} ₽
+				</span>
 			</div>
+			{canEdit && (
+				<button
+					type='button'
+					id={editing ? 'saveReorder' : 'manageWorks'}
+					className={`${controlClass} manage-works shrink-0 rounded-xl px-3 font-semibold`}
+					onClick={onToggle}
+				>
+					<span key={String(editing)} className='enter-fade block'>{editing ? 'Готово' : 'Править работы'}</span>
+				</button>
+			)}
 		</footer>
 	)
 }

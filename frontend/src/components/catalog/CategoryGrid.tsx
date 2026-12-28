@@ -1,5 +1,6 @@
+import { categoryName } from './categoryName'
 import {
-	AirVent, Anvil, BrickWall, ChevronRight, DoorOpen, Droplets, Fence, Flame,
+	LayoutGrid, List, AirVent, Anvil, BrickWall, ChevronRight, DoorOpen, Droplets, Fence, Flame,
 	Folder, Grid2X2, Grid3X3, Hammer, Layers, Paintbrush, PaintRoller, PanelTop,
 	PanelTopDashed, PanelsTopLeft, Shield, Shovel, Sparkles,
 	Wallpaper, Waves, Zap, type LucideIcon
@@ -87,45 +88,49 @@ type Props = { categories: string[] } & (
 	| { linkFor: (category: string) => Pick<LinkProps, 'to' | 'state'>; onSelect?: never }
 )
 
-const tileClass = `${controlClass} ${surfaceClass} flex h-full min-h-28 w-full min-w-0 flex-col items-center gap-2.5 rounded-xl px-1 py-3 text-center text-sm leading-tight font-semibold hyphens-auto wrap-anywhere hover:border-blue-300 dark:hover:border-blue-700`
-const iconClass = 'grid size-12 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--category-color)_22%,white)] text-[color:color-mix(in_srgb,var(--category-color)_55%,black)] dark:bg-[color-mix(in_srgb,var(--category-color)_25%,#171717)] dark:text-[color:color-mix(in_srgb,var(--category-color)_58%,white)]'
-const textRowClass = `${controlClass} ${surfaceClass} flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-4 py-3 text-left text-sm font-medium hover:bg-slate-50 dark:hover:bg-neutral-800`
-const modeLabelClass = 'grid min-h-10 cursor-pointer place-items-center rounded-lg px-3 text-sm font-medium peer-checked:bg-blue-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600 dark:peer-focus-visible:outline-blue-400'
-const viewOptions = [['icons', 'Иконки'], ['text', 'Текст']] as const
+const tileClass = `${controlClass} ${surfaceClass} flex h-full w-full min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm leading-tight font-semibold hyphens-auto wrap-anywhere hover:border-blue-300 dark:hover:border-blue-700`
+const iconClass = 'category-icon grid size-9 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--category-color)_12%,white)] text-[color:color-mix(in_srgb,var(--category-color)_55%,black)] dark:bg-[color-mix(in_srgb,var(--category-color)_25%,#171717)] dark:text-[color:color-mix(in_srgb,var(--category-color)_58%,white)]'
+const textRowClass = `${controlClass} flex h-full min-h-12 w-full items-center gap-3 border-b border-slate-200 dark:border-neutral-800 px-2 py-3 text-left text-sm font-medium hover:bg-slate-50 dark:hover:bg-neutral-800`
+const modeLabelClass = 'relative flex min-h-10 items-center justify-center gap-2 cursor-pointer rounded-lg px-3 text-sm font-medium motion-safe:transition-colors peer-checked:text-blue-700 dark:peer-checked:text-blue-300 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600 dark:peer-focus-visible:outline-blue-400'
+const viewOptions = [['icons', 'Плитки'], ['text', 'Список']] as const
 
 export function CategoryGrid({ categories, onSelect, linkFor }: Props) {
 	const categoryView = useSmetaStore(store => store.categoryView)
 	const setCategoryView = useSmetaStore(store => store.setCategoryView)
 	const viewGroup = useId()
 	const showIcons = categoryView === 'icons'
-	const visuals = showIcons ? categoryVisuals(categories) : null
+	const visuals = categoryVisuals(categories)
 	const categoryClass = showIcons ? tileClass : textRowClass
 
 	if (categories.length === 0) return null
 
 	return (
 		<div className='space-y-2'>
-			<fieldset className={`${surfaceClass} grid w-full grid-cols-2 gap-1 rounded-xl p-1`}>
-				<legend className='sr-only'>Вид категорий</legend>
-				{viewOptions.map(([value, label]) => (
-					<label key={value}>
-						<input type='radio' name={viewGroup} value={value} checked={categoryView === value} onChange={() => setCategoryView(value)} className='peer sr-only' />
-						<span className={modeLabelClass}>{label}</span>
-					</label>
-				))}
-			</fieldset>
-			<div className={showIcons ? 'catalog-category-grid enter-options' : 'enter-options'}>
-				<ul aria-label='Категории работ' className={showIcons ? undefined : 'space-y-2'}>
+			<div className="category-toolbar">
+				<h2>Категории работ <span>{categories.length}</span></h2>
+				<fieldset className="relative grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-neutral-900">
+					<legend className='sr-only'>Вид категорий</legend>
+					<span aria-hidden='true' className={`pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-white shadow-sm dark:bg-neutral-700 motion-safe:transition-transform motion-safe:duration-250 ${showIcons ? '' : 'translate-x-full'}`} />
+					{viewOptions.map(([value, label]) => (
+						<label key={value}>
+							<input type='radio' name={viewGroup} value={value} checked={categoryView === value} onChange={() => setCategoryView(value)} className='peer sr-only' />
+							<span className={modeLabelClass}>{value === 'icons' ? <LayoutGrid size={17} /> : <List size={17} />}{label}</span>
+						</label>
+					))}
+				</fieldset>
+			</div>
+			<div key={categoryView} className={showIcons ? 'catalog-category-grid enter-fade' : 'enter-fade'}>
+				<ul aria-label='Категории работ' className={showIcons ? undefined : 'grid grid-cols-1 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] md:gap-x-3'}>
 					{categories.map(category => {
-						const name = category.trim() || 'Без категории'
+						const name = categoryName(category)
 						const label = showIcons ? shortLabels.get(name.toLowerCase()) ?? name : name
 						const accessibleLabel = label.replaceAll('\u00ad', '') === name ? undefined : `${label} — ${name}`
-						const visual = visuals?.get(category)
+						const visual = visuals.get(category)
 						const Icon = visual?.Icon
 						const content = visual ? (
 							<>
-								<span className={iconClass} style={{ '--category-color': visual.color } as CSSProperties} aria-hidden='true'>
-									{Icon ? <Icon size={28} strokeWidth={2.2} /> : <span className='text-base'>{visual.initials}</span>}
+								<span className={showIcons ? iconClass : 'grid size-6 shrink-0 place-items-center text-slate-500 dark:text-neutral-400'} style={{ '--category-color': visual.color } as CSSProperties} aria-hidden='true'>
+									{Icon ? <Icon size={21} strokeWidth={1.8} /> : <span className='text-base'>{visual.initials}</span>}
 								</span>
 								<span className='flex min-w-0 flex-1 items-center'>{label}</span>
 							</>

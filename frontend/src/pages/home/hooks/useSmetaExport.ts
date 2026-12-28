@@ -1,7 +1,8 @@
+import { exportPayload } from '../../../utils/estimate'
 import { useRef, useState } from 'react'
 import { generateSmeta, type GeneratedSmeta } from '../../../api/smetaApi'
 import { useSmetaStore } from '../../../store/smetaStore'
-import type { ModalMessageType, Work } from '../../../types'
+import type { ModalMessageType } from '../../../types'
 
 export function useSmetaExport() {
 	const [saving, setSaving] = useState(false)
@@ -12,8 +13,8 @@ export function useSmetaExport() {
 		onError: (msg: ModalMessageType) => void
 	) => {
 		if (inFlight.current) return
-		const { objectName, places, includePlaceTotals, isTransportCost, transportCost, isTrashCost, trashCost } =
-			useSmetaStore.getState()
+		const project = useSmetaStore.getState()
+		const { objectName, places } = project
 		if (!objectName.trim()) {
 			onError({
 				title: 'Ошибка',
@@ -32,29 +33,7 @@ export function useSmetaExport() {
 			inFlight.current = true
 			setSaving(true)
 
-			const worksByPlace = new Map<string, Omit<Work, 'id' | 'fromDb'>[]>()
-			places.forEach(place => {
-				if (place.works.length > 0) {
-					const works = worksByPlace.get(place.name) ?? []
-					worksByPlace.set(place.name, works)
-					for (const w of place.works) works.push({
-						name: w.name,
-						unit: w.unit,
-						quantity: w.quantity,
-						price: w.price
-					})
-				}
-			})
-
-			const generated = await generateSmeta({
-				object: objectName,
-				places: Object.fromEntries(worksByPlace),
-				includePlaceTotals,
-				transportCost:
-					isTransportCost && transportCost !== 0 ? transportCost : undefined,
-				trashCost: isTrashCost && trashCost !== 0 ? trashCost : undefined
-			})
-
+			const generated = await generateSmeta(exportPayload(project))
 			onSuccess(generated)
 		} catch (err) {
 			onError({

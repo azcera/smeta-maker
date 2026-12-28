@@ -1,3 +1,4 @@
+import { projectDate, recentProjects } from './projectList'
 import { ChevronRight, Folder, List, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,14 +9,12 @@ import { useSmetaStore } from '../../store/smetaStore'
 import { useEscape } from '../../utils/hooks/useEscape'
 import { ProjectLink } from './ProjectLink'
 
-const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
-
 export default function ProjectsPage() {
 	const navigate = useNavigate()
 	const { projects, createProject } = useSmetaStore()
 	const [creating, setCreating] = useState(false)
 	const [name, setName] = useState('')
-	const sortedProjects = Object.values(projects).sort((a, b) => b.updatedAt - a.updatedAt)
+	const sortedProjects = recentProjects(projects)
 	useEscape(() => {
 		setCreating(false)
 		setName('')
@@ -120,7 +119,7 @@ export default function ProjectsPage() {
 										{data.objectName.trim() ? <span className='select-text'>{data.objectName.trim()}</span> : 'Без названия'}
 									</p>
 									<time dateTime={new Date(updatedAt).toISOString()} className='text-sm text-slate-600 dark:text-neutral-400'>
-										{dateFormat.format(updatedAt)}
+										{projectDate.format(updatedAt)}
 									</time>
 								</div>
 								<ChevronRight size={18} aria-hidden='true' className='shrink-0 text-slate-500 dark:text-neutral-400' />

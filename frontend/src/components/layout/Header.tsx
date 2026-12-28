@@ -33,7 +33,7 @@ export function Header({
 	return (
 		<header
 			className={`app-header relative z-20 shrink-0 px-4 ${
-				isDark ? 'bg-neutral-950' : 'bg-slate-100'
+				isDark ? 'bg-neutral-950' : 'bg-white'
 			} ${headerClasses ?? ''}`}
 			style={{
 				paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',

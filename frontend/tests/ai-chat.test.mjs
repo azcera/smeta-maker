@@ -18,7 +18,7 @@ test('successive AI replies edit the pending estimate and keep its work and chos
 				export { buildDraft } from './frontend/src/pages/ai-estimate/aiDraft'
 				export { useSmetaStore } from './frontend/src/store/smetaStore'
 				export { useAuth } from './frontend/src/api/authApi'
-				export { createAiReply } from './backend/src/modules/ai/ai.service'
+				export { createAiReply, measureRoom } from './backend/src/modules/ai/ai.service'
 				export { requestSchema } from './backend/src/modules/ai/ai.schema'
 			`,
 			resolveDir: fileURLToPath(new URL('../..', import.meta.url))
@@ -178,6 +178,32 @@ test('successive AI replies edit the pending estimate and keep its work and chos
 		assert.deepEqual(resumed.useAiChat.getState().messages, savedMessages)
 		assert.equal(resumed.useAiChat.getState().pending, null)
 		assert.equal(resumed.useAiChat.getState().busy, false)
+	})
+
+	await t.test('provider rate limits preserve the error and do not retry', async subtest => {
+		const fetch = subtest.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 429 }))
+		await assert.rejects(app.createAiReply(app.requestSchema.parse(requests[0])), {
+			statusCode: 429, message: 'API-провайдер ограничил частоту запросов. Повторите чуть позже.'
+		})
+		assert.equal(fetch.mock.callCount(), 1)
+	})
+
+	await t.test('malformed provider replies get one correction attempt', async subtest => {
+		const fetch = subtest.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [] }))
+		await assert.rejects(app.createAiReply(app.requestSchema.parse(requests[0])), {
+			statusCode: 502, message: 'ИИ вернул ответ в неверном формате. Попробуйте повторить запрос.'
+		})
+		assert.equal(fetch.mock.callCount(), 2)
+		const messages = fetch.mock.calls.map(call => JSON.parse(call.arguments[1].body).messages)
+		assert.deepEqual(messages[1].slice(0, -1), messages[0])
+		assert.match(messages[1].at(-1).content, /Верни полный JSON/)
+	})
+
+	await t.test('room metrics deduct openings and reject overlap', () => {
+		const door = { wall: 'top', offset: 1, width: 1, height: 2 }
+		const room = { name: 'Зал', width: 4, length: 5, height: 3, openings: [door] }
+		assert.equal(app.measureRoom(room).metrics.wallsNet, 52)
+		assert.throws(() => app.measureRoom({ ...room, openings: [door, door] }), { statusCode: 422, message: /перекрываются/ })
 	})
 
 	await t.test('switching chats while a response is pending preserves the request for retry', async subtest => {

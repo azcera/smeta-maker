@@ -10,9 +10,10 @@ export function AiChatLink({ to, onClick }: { to: string; onClick?: () => void }
 			title='Чат с нейросетью'
 			aria-label='Чат с нейросетью'
 			onClick={onClick}
-			className={`${controlClass} grid size-12 shrink-0 place-items-center rounded-xl bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200`}
+			className={`${controlClass} inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950`}
 		>
 			<Sparkles size={22} aria-hidden='true' />
+			<span className="hidden xl:inline">ИИ-помощник</span>
 		</Link>
 	)
 }

@@ -1,9 +1,5 @@
-export interface Work {
+export interface Work extends WorkItem {
 	id: string
-	name: string
-	unit: string
-	quantity: number
-	price: number
 	fromDb?: boolean
 }
 

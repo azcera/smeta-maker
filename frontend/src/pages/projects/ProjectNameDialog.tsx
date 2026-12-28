@@ -1,3 +1,4 @@
+import { Check, Plus } from 'lucide-react'
 import { useId, useState } from 'react'
 import Modal from '../../components/Modal'
 import { fieldClass } from '../../components/ui/buttonStyles'
@@ -13,6 +14,7 @@ export function ProjectNameDialog({ onClose, onSave, initialName }: Props) {
 	const inputId = useId()
 	const [name, setName] = useState(initialName ?? '')
 	const renaming = initialName !== undefined
+	const canSave = Boolean(name.trim()) && name.trim() !== initialName
 
 	return (
 		<Modal
@@ -22,9 +24,9 @@ export function ProjectNameDialog({ onClose, onSave, initialName }: Props) {
 			description={
 				<form id={formId} onSubmit={event => {
 					event.preventDefault()
-					if (name.trim()) onSave(name.trim())
+					if (canSave) onSave(name.trim())
 				}}>
-					<label htmlFor={inputId} className='mb-2 block font-medium'>Название проекта</label>
+					<label htmlFor={inputId} className='mb-2 block font-semibold'>Название проекта</label>
 					<input
 						id={inputId}
 						autoFocus
@@ -39,7 +41,12 @@ export function ProjectNameDialog({ onClose, onSave, initialName }: Props) {
 			}
 			buttons={{
 				grey: { title: 'Отмена', onClick: onClose },
-				blue: { title: renaming ? 'Сохранить' : 'Создать', form: formId, disabled: !name.trim() }
+				blue: {
+					title: renaming ? 'Сохранить' : 'Создать',
+					icon: renaming ? Check : Plus,
+					form: formId,
+					disabled: !canSave
+				}
 			}}
 		/>
 	)

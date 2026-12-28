@@ -1,14 +1,17 @@
-import { Pencil, Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { estimateTotal } from '../../utils/estimate'
+import { ArrowRight, Download, Pencil, Plus, Settings2, Sparkles, SquarePlus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import {
+	Link,
 	useLocation,
 	useNavigate
 } from 'react-router-dom'
+import { useWorkspaceExport } from './hooks/useWorkspaceExport'
 import { AiChatLink } from '../../components/AiChatLink'
 import { MobileMenuButton } from '../../components/layout/MobileMenuButton'
 import { useDesktopWorkspace } from '../../components/layout/workspaceMode'
 import PlaceModal from '../../components/PlaceModal'
-import { controlClass, secondaryActionClass } from '../../components/ui/buttonStyles'
+import { controlClass, primaryActionClass, secondaryActionClass } from '../../components/ui/buttonStyles'
 import { useSmetaStore } from '../../store/smetaStore'
 import type { Place } from '../../types'
 import { useEscape } from '../../utils/hooks/useEscape'
@@ -24,7 +27,9 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 	const navigate = useNavigate()
 	const location = useLocation()
 	const desktop = useDesktopWorkspace()
+	const { save, saving } = useWorkspaceExport()
 	const projectPath = useProjectPath()
+	const aiPath = draft ? '/ai' : `${projectPath}/settings/ai`
 	const {
 		places: projectPlaces,
 		objectName,
@@ -60,31 +65,15 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 	}, [draft])
 
 	const scrollContainerRef = useRef<HTMLDivElement>(null)
-	const scrollTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-	const [isScrolling, setIsScrolling] = useState(false)
-
 	useSmartScrollToBottom(scrollContainerRef)
-	useEffect(() => () => clearTimeout(scrollTimer.current), [])
 
-	function handleScroll() {
-		if (desktop) return
-		setIsScrolling(true)
-		clearTimeout(scrollTimer.current)
-		scrollTimer.current = setTimeout(() => setIsScrolling(false), 200)
-	}
+	const workCount = places.reduce((count, place) => count + place.works.length, 0)
+	useEffect(() => () => setIsReorder(false), [setIsReorder])
+	useEffect(() => {
+		if (desktop && isReorder && !showTour) setIsReorder(false)
+	}, [desktop, isReorder, setIsReorder, showTour])
 
-	function finishReordering(event: MouseEvent<HTMLDivElement>) {
-		if (!isReorder || showTour || !(event.target instanceof Element)) return
-		if (event.target.closest('button, a:not([data-work-link]), input, textarea, select, [role="dialog"]')) return
-		setIsReorder(false)
-	}
-
-	const total = draft ? 0 :
-		places.reduce((sum, place) => {
-			return sum + place.works.reduce((s, w) => s + w.quantity * w.price, 0)
-		}, 0) +
-		(isTransportCost ? transportCost : 0) +
-		(isTrashCost ? trashCost : 0)
+	const total = draft ? 0 : estimateTotal({ places, isTransportCost, transportCost, isTrashCost, trashCost })
 
 	function createProjectAndAddPlace(name: string) {
 		const id = createProject(name)
@@ -92,12 +81,21 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 		navigate(`/projects/${id}`, { state: { addFirstPlace: true } })
 	}
 
+	const empty = !places.length
+	const addRoom = () => draft ? setShowNameDialog(true) : setShowAddPlace(true)
+
+	const addButton = (
+		<button id="addPlaceButton" onClick={addRoom} className={`${primaryActionClass} shrink-0 self-stretch sm:self-center`}>
+			<Plus size={20} />Добавить помещение
+		</button>
+	)
+
 	return (
 		<div
 			id='homePage'
-			onClick={finishReordering}
+			data-sorting={(!desktop && isReorder) || undefined}
 			className={`workspace-page max-w-md lg:max-w-4xl xl:max-w-5xl mx-auto flex flex-col h-full overflow-hidden relative w-full ${
-				isDark ? 'bg-neutral-950' : 'bg-slate-100'
+				isDark ? 'bg-neutral-950' : 'bg-white'
 			}`}
 			style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
 		>
@@ -118,40 +116,67 @@ export default function HomePage({ draft = false }: { draft?: boolean }) {
 						</button>
 					)}
 				</h1>
-				<AiChatLink to={draft ? '/ai' : `${projectPath}/settings/ai`} onClick={() => setIsReorder(false)} />
+				{desktop && !draft && !showTour && (
+					<>
+						{workCount > 0 && (
+							<button aria-label="Экспорт" id="generate-estimate" className={secondaryActionClass} disabled={saving} onClick={() => save(projectPath)}>
+								<Download size={18} />{saving ? 'Создание…' : 'Экспорт'}
+							</button>
+						)}
+						<Link aria-label="Настройки проекта" id="settingsButton" className={secondaryActionClass} to={`${projectPath}/settings`}>
+							<Settings2 size={18} />Настройки
+						</Link>
+					</>
+				)}
+				{!empty && !isReorder && (!desktop || showTour) && <AiChatLink to={aiPath} onClick={() => setIsReorder(false)} />}
+				{desktop && !empty && addButton}
 			</header>
 			{!draft && <div id='reorder-tour-slot' className='tour-slot mx-4 empty:hidden' />}
 			<div
 				ref={scrollContainerRef}
-				onScroll={handleScroll}
-				className={`app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 ${desktop ? 'pb-6 lg:px-7' : isReorder ? 'pb-[calc(7.5rem+max(env(safe-area-inset-bottom,0px),8px))]' : 'pb-[calc(4.5rem+max(env(safe-area-inset-bottom,0px),8px))]'}`}
+				className={`app-scroll no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center space-y-4 px-4 ${desktop || empty ? 'pb-6 lg:px-7' : 'mobile-estimate-list'}`}
 			>
-				<PlaceList
-					places={places}
-					isDark={isDark}
-					onRemovePlace={removePlace}
-					onAddWorkClick={id => navigate(`${projectPath}/works/new?placeId=${id}`)}
-				/>
-				<button
-					id='addPlaceButton'
-					type='button'
-					aria-label='Добавить помещение'
-					onClick={() => draft ? setShowNameDialog(true) : setShowAddPlace(true)}
-					className={`${secondaryActionClass} w-full shrink-0 border-dashed`}
-				>
-					<Plus size={22} aria-hidden='true' />
-					Помещение
-				</button>
+				{empty ? (
+					<section className="project-start">
+						<img src={`${import.meta.env.BASE_URL}room-plan.svg`} alt="" />
+						<div>
+							<h2>С чего начнём смету?</h2>
+							<p>Выберите удобный способ для первого помещения.</p>
+							<button className="start-choice ui-control" id="addPlaceButton" onClick={addRoom}>
+								<SquarePlus /><span><b>Добавить помещение</b>Ввести размеры и выбрать работы</span><ArrowRight />
+							</button>
+							<Link className="start-choice ui-control" id="workspace-ai-link" to={aiPath}>
+								<Sparkles /><span><b>Составить с ИИ</b>Описать ремонт своими словами</span><ArrowRight />
+							</Link>
+						</div>
+					</section>
+				) : (
+					<>
+						<PlaceList
+							places={places}
+							isDark={isDark}
+							onRemovePlace={removePlace}
+							onAddWorkClick={id => navigate(`${projectPath}/works/new?placeId=${id}`)}
+						/>
+						{!desktop && !isReorder && addButton}
+					</>
+				)}
 			</div>
 
-			{desktop ? (
+			{!empty && (desktop ? (
 				<footer className='flex shrink-0 items-center justify-between gap-4 border-t border-slate-200 px-4 py-4 font-semibold lg:px-7 dark:border-neutral-800'>
-					<span>Итого</span>
-					<span className='tabular-nums'>{total.toLocaleString('ru-RU')} ₽</span>
+					<span>Итого по проекту</span>
+					<span className='text-xl tabular-nums'>{total.toLocaleString('ru-RU')} ₽</span>
 				</footer>
 			) : (
-				<BottomActionBar total={total} showTotal={!isScrolling} isReorder={isReorder} onFinishReorder={() => setIsReorder(false)} />
-			)}
+				<BottomActionBar
+					scrollRef={scrollContainerRef}
+					total={total}
+					canEdit={!showTour && (workCount > 0 || isReorder)}
+					editing={isReorder}
+					onToggle={() => setIsReorder(!isReorder)}
+				/>
+			))}
 
 			<PlaceModal
 				open={showAddPlace}

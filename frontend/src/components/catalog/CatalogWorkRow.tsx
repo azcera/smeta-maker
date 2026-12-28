@@ -29,3 +29,19 @@ export function CatalogWorkRow({ work, showCategory, onSelect }: Props) {
 		</button>
 	) : <div className={rowClass}>{content}</div>
 }
+
+export function CatalogWorkList({ works, showCategory, onSelect }: Omit<Props, 'work'> & { works: NormalizedWork[] }) {
+	return (
+		<ul className='space-y-2 pb-1'>
+			{works.map(work => (
+				<li key={onSelect ? work.id || work.name : work.id}>
+					<CatalogWorkRow work={work} showCategory={showCategory} onSelect={onSelect} />
+				</li>
+			))}
+		</ul>
+	)
+}
+
+export function CatalogStatus({ children }: { children: string }) {
+	return <p role='status' className='py-6 text-center text-sm text-slate-600 dark:text-neutral-400'>{children}</p>
+}

@@ -1,5 +1,5 @@
 import { useSmetaStore } from '../store/smetaStore'
-import Modal from './Modal'
+import { DeleteConfirmation } from './DeleteConfirmation'
 
 interface Props {
 	isOpen: boolean
@@ -9,21 +9,21 @@ interface Props {
 export default function ClearEstimateModal({ isOpen, onClose }: Props) {
 	const clearAll = useSmetaStore(state => state.clearAll)
 
+	const name = useSmetaStore(state => state.objectName)
+	const hasImport = useSmetaStore(state => Boolean(state.importedTable))
+	if (!isOpen) return null
+
 	return (
-		<Modal
-			title='Вы уверены?'
-			description='Будут удалены помещения, работы и дополнительные расходы этой сметы.'
-			isOpen={isOpen}
+		<DeleteConfirmation
+			target='estimate'
+			name={name}
+			message={hasImport
+				? 'Помещения, работы, дополнительные расходы и загруженная таблица будут удалены. Сам проект сохранится. Отменить очистку нельзя.'
+				: 'Помещения, работы и дополнительные расходы будут удалены. Сам проект сохранится. Отменить очистку нельзя.'}
 			onClose={onClose}
-			buttons={{
-				grey: { title: 'Оставить', onClick: onClose },
-				blue: {
-					title: 'Удалить',
-					onClick: () => {
-						clearAll()
-						onClose()
-					}
-				}
+			onConfirm={() => {
+				clearAll()
+				onClose()
 			}}
 		/>
 	)

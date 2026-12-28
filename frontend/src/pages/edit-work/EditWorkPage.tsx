@@ -50,7 +50,7 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 	const navigate = useNavigate()
 	const projectPath = useProjectPath()
 
-	const { addWork, updateWork, isDark, dbWorks, activeProjectId, showTour } =
+	const { addWork, updateWork, dbWorks, activeProjectId, showTour } =
 		useSmetaStore()
 
 	const quantityRef = useRef<HTMLInputElement>(null)
@@ -223,7 +223,6 @@ function WorkEditor({ placeId, placeName, existing }: { placeId: string; placeNa
 			) : (
 				<WorkFormStep
 					isNew={isNew}
-					isDark={isDark}
 					currentPlaceName={placeName}
 					name={name}
 					setName={setName}

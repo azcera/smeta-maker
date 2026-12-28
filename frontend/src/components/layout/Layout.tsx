@@ -8,6 +8,7 @@ import type { ModalMessageType } from '../../types'
 import { useSmetaStore } from '../../store/smetaStore'
 import { syncThemeColor } from '../changeTheme'
 import Modal from '../Modal'
+import { useScreenMotion } from './useScreenMotion'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 import { MobileMenuContext, useWorkspaceMode, WorkspaceContext } from './workspaceMode'
 
@@ -21,6 +22,7 @@ export default function Layout() {
 	const exportRequest = useRef<symbol | null>(null)
 	const drawerGesture = useRef<{ id: number; x: number; y: number; open: boolean } | null>(null)
 	const [estimate, setEstimate] = useState<GeneratedSmeta | null>(null)
+	const screenRef = useScreenMotion(location, estimate !== null)
 	const [error, setError] = useState<(ModalMessageType & { projectPath: string }) | null>(null)
 	const { handleSave, saving } = useSmetaExport()
 	const [drawerLocation, setDrawerLocation] = useState<string | null>(null)
@@ -124,7 +126,7 @@ export default function Layout() {
 	return (
 		<WorkspaceContext.Provider value={desktop}>
 			<WorkspaceExportContext.Provider value={{ save, saving }}>
-				<div className='flex h-full flex-col bg-slate-100 text-slate-900 dark:bg-neutral-950 dark:text-white'>
+				<div className='flex h-full flex-col bg-white text-slate-900 dark:bg-neutral-950 dark:text-white'>
 					<div
 						className={`relative flex min-h-0 w-full flex-1 overflow-hidden ${desktop ? 'isolate' : ''}`}
 						onTouchStart={startDrawerGesture}
@@ -138,7 +140,7 @@ export default function Layout() {
 							drawerOpen={drawerOpen}
 							onDrawerChange={changeDrawer}
 						/>
-						<div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${desktop ? 'workspace-content' : 'isolate'}`} inert={drawerOpen}>
+						<div ref={screenRef} className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${desktop ? 'workspace-content' : 'isolate'}`} inert={drawerOpen}>
 							<MobileMenuContext.Provider value={desktop ? null : { open: () => changeDrawer(true), expanded: drawerOpen }}>
 								<div className={estimate ? 'hidden' : 'contents'}><Outlet /></div>
 							</MobileMenuContext.Provider>

@@ -1,5 +1,5 @@
-import { ChevronDown } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useSmetaStore } from '../store/smetaStore'
 import { useEscape } from '../utils/hooks/useEscape'
 
@@ -35,11 +35,14 @@ export function SelectComponent({
 	const [isMobile, setIsMobile] = useState(false)
 	const containerRef = useRef<HTMLDivElement>(null)
 	const triggerRef = useRef<HTMLButtonElement>(null)
+	const menuRef = useRef<HTMLUListElement>(null)
+	const menuId = useId()
+	const expanded = isOpen && !isMobile && !disabled
 	const { isDark } = useSmetaStore()
 	useEscape(() => {
 		setIsOpen(false)
 		triggerRef.current?.focus()
-	}, isOpen && !isMobile && !disabled, 'popup')
+	}, expanded, 'popup')
 
 	const themeClasses = isDark
 		? 'bg-neutral-800 text-white'
@@ -59,22 +62,50 @@ export function SelectComponent({
 		return () => window.removeEventListener('resize', checkMobile)
 	}, [nativeOnIOS])
 
-	// Закрытие кастомного селекта при клике снаружи (только десктоп)
-	useEffect(() => {
-		if (isMobile) return
+	// Keep the menu inside the visible part of the scroll pane, including above a keyboard.
+	useLayoutEffect(() => {
+		const trigger = triggerRef.current
+		const menu = menuRef.current
+		if (!expanded || !trigger || !menu) return
+		const scroller = trigger.closest('.app-scroll')
 
-		const handleClickOutside = (e: MouseEvent) => {
-			if (
-				containerRef.current &&
-				!containerRef.current.contains(e.target as Node)
-			) {
-				setIsOpen(false)
-			}
+		function position() {
+			if (!trigger || !menu) return
+			const rect = trigger.getBoundingClientRect()
+			const bounds = scroller?.getBoundingClientRect()
+			const above = rect.top - (bounds?.top ?? 0) - 8
+			const below = (bounds?.bottom ?? window.innerHeight) - rect.bottom - 8
+			const up = below < Math.min(menu.scrollHeight + 2, 240) && above > below
+			menu.style.top = up ? 'auto' : 'calc(100% + 4px)'
+			menu.style.bottom = up ? 'calc(100% + 4px)' : 'auto'
+			menu.style.maxHeight = `${Math.max(0, Math.min(240, up ? above : below))}px`
 		}
 
-		document.addEventListener('mousedown', handleClickOutside)
-		return () => document.removeEventListener('mousedown', handleClickOutside)
-	}, [isMobile])
+		position()
+		const observer = new ResizeObserver(position)
+		observer.observe(trigger)
+		if (scroller) observer.observe(scroller)
+		scroller?.addEventListener('scroll', position)
+		window.addEventListener('resize', position)
+		return () => {
+			observer.disconnect()
+			scroller?.removeEventListener('scroll', position)
+			window.removeEventListener('resize', position)
+		}
+	}, [expanded, options.length])
+
+	useEffect(() => {
+		if (!expanded) return
+		function closeOutside(event: Event) {
+			if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false)
+		}
+		document.addEventListener('pointerdown', closeOutside)
+		document.addEventListener('focusin', closeOutside)
+		return () => {
+			document.removeEventListener('pointerdown', closeOutside)
+			document.removeEventListener('focusin', closeOutside)
+		}
+	}, [expanded])
 
 	// ——— Мобильная версия (нативный select) ———
 	if (isMobile) {
@@ -121,7 +152,7 @@ export function SelectComponent({
 				<ChevronDown
 					className={`
             w-5 h-5 absolute right-3 pointer-events-none
-            transition-transform duration-200
+            motion-safe:transition-transform motion-safe:duration-200
             ${isOpen ? 'rotate-180' : 'rotate-0'}
           `}
 				/>
@@ -141,7 +172,8 @@ export function SelectComponent({
 					type='button'
 					disabled={disabled}
 					aria-label={`${name}: ${selected?.name ?? placeholder}`}
-					aria-expanded={isOpen && !disabled}
+					aria-expanded={expanded}
+					aria-controls={expanded ? menuId : undefined}
 					onClick={() => setIsOpen(prev => !prev)}
 					className={
 						buttonClassName ??
@@ -154,47 +186,38 @@ export function SelectComponent({
 				<ChevronDown
 					className={`
 	          w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none
-	          transition-transform duration-200
+	          motion-safe:transition-transform motion-safe:duration-200
 	          ${isOpen ? 'rotate-180' : 'rotate-0'}
 	        `}
 				/>
-			</div>
 
-			{isOpen && !disabled && (
-				<ul
-					className={`
-            enter-options mt-1 w-full max-h-48 overflow-y-auto overscroll-contain rounded-xl border
-            ${isDark ? 'bg-neutral-800 border-neutral-700' : 'bg-white border-slate-200'}
-          `}
-				>
-					{options.map(o => (
-						<li key={o.id}>
-							<button
-								type='button'
-								aria-pressed={o.id === value}
-								onClick={() => {
-									setValue(o.id)
-									setIsOpen(false)
-								}}
-								className={`
-                block w-full px-3 py-2 cursor-pointer text-left
-                ${
-									o.id === value
-										? isDark
-											? 'bg-neutral-700'
-											: 'bg-slate-200'
-										: isDark
-											? 'hover:bg-neutral-700'
-											: 'hover:bg-slate-100'
-								}
-              `}
-							>
-								{o.name}
-							</button>
-						</li>
-					))}
-				</ul>
-			)}
+				{expanded && (
+					<ul
+						ref={menuRef}
+						id={menuId}
+						aria-label={name}
+						className='enter-fade absolute inset-x-0 z-30 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900'
+					>
+						{options.map(option => (
+							<li key={option.id}>
+								<button
+									type='button'
+									aria-pressed={option.id === value}
+									onClick={() => {
+										setValue(option.id)
+										setIsOpen(false)
+										triggerRef.current?.focus({ preventScroll: true })
+									}}
+									className='flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm wrap-anywhere hover:bg-slate-100 aria-pressed:bg-blue-50 aria-pressed:font-semibold aria-pressed:text-blue-700 dark:hover:bg-neutral-800 dark:aria-pressed:bg-blue-950 dark:aria-pressed:text-blue-300'
+								>
+									{option.name}
+									{option.id === value && <Check size={17} className='shrink-0' aria-hidden='true' />}
+								</button>
+							</li>
+						))}
+					</ul>
+				)}
+			</div>
 		</div>
 	)
 }

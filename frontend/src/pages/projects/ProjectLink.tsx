@@ -2,7 +2,7 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink } from 'react-router-dom'
-import Modal from '../../components/Modal'
+import { DeleteConfirmation } from '../../components/DeleteConfirmation'
 import { controlClass, quietToneClass, surfaceClass } from '../../components/ui/buttonStyles'
 import { useSmetaStore } from '../../store/smetaStore'
 import { useEscape } from '../../utils/hooks/useEscape'
@@ -125,15 +125,12 @@ export function ProjectLink({ projectId, name, children, ...props }: Props) {
 					closeDialog()
 				}} />
 			) : (
-				<Modal
-					isOpen
+				<DeleteConfirmation
+					target='project'
+					name={name}
+					message='Проект и его смета будут удалены вместе со всеми помещениями и работами. Отменить удаление нельзя.'
 					onClose={closeDialog}
-					title='Удалить проект?'
-					description={`Проект «${name.trim() || 'Без названия'}» и все его работы будут удалены без возможности восстановления.`}
-					buttons={{
-						grey: { title: 'Отмена', onClick: closeDialog },
-						blue: { title: 'Удалить', destructive: true, onClick: () => deleteProject(projectId) }
-					}}
+					onConfirm={() => deleteProject(projectId)}
 				/>
 			), document.body)}
 		</>

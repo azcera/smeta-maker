@@ -57,7 +57,7 @@ export default function SettingsPage() {
 				subtitle={objectName.trim() || undefined}
 			/>
 			<div className='app-scroll min-h-0 flex-1 px-4 pb-[calc(1rem+var(--app-safe-bottom))] lg:px-7'>
-				<div className='enter-options mx-auto grid max-w-5xl gap-4 pt-1 min-[1200px]:grid-cols-2 min-[1200px]:items-start'>
+				<div className='mx-auto grid max-w-5xl gap-4 pt-4 min-[1200px]:grid-cols-2 min-[1200px]:items-start'>
 					<div className='space-y-4'>
 						<SettingsSection title='Данные проекта'>
 							<div id='project-name-settings' className='space-y-2'>

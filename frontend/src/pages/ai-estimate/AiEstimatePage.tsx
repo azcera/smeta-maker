@@ -1,6 +1,7 @@
-import { ArrowRight, ArrowUp, Check, History, MessageSquare, Plus, X } from 'lucide-react'
+import { ArrowRight, ArrowUp, ArrowUpLeft, FileText, PaintRoller, Grid2X2, Hammer, Sparkles, Check, History, MessageSquare, Plus, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useSmetaStore } from '../../store/smetaStore'
 import { Header } from '../../components/layout/Header'
 import { SelectComponent } from '../../components/SelectComponent'
 import { fieldClass, iconActionClass, primaryActionClass, secondaryActionClass, surfaceClass } from '../../components/ui/buttonStyles'
@@ -8,6 +9,12 @@ import { buildDraft, formatMoney } from './aiDraft'
 import type { AiReply } from './aiDraft'
 import { getChatSession } from './chatSession'
 import { RoomDiagram } from './RoomDiagram'
+
+const prompts = [
+	[PaintRoller, 'Рассчитать покраску стен в комнате 4 × 5 м'],
+	[Grid2X2, 'Составить смету на укладку плитки в ванной'],
+	[Hammer, 'Добавить демонтаж старого покрытия на кухне']
+] as const
 
 const panel = `${surfaceClass} rounded-2xl`
 const primary = primaryActionClass
@@ -139,6 +146,8 @@ export default function AiEstimatePage() {
 	const { openChat, sendChatMessage, setChatText, startNewChat } = session
 	const navigate = useNavigate()
 	const { messages, plans, text, busy, error, chatId, history, historyError } = session.useAiChat()
+	const projectName = useSmetaStore(state => state.objectName)
+	const welcome = !messages.length && !busy && !error && !plans.length
 	const [historyOpen, setHistoryOpen] = useState(false)
 	const historyId = useId()
 	const historyTitle = useId()
@@ -202,9 +211,9 @@ export default function AiEstimatePage() {
 			<Header
 				onBackClick={() => navigate(projectPath)}
 				backLabel={projectId ? 'К смете' : 'К проектам'}
-				title='Сметовик'
+				title='ИИ-помощник'
 				titleId='ai-chat-title'
-				subtitle={projectId ? 'Нейросеть для плана и правок сметы' : 'Нейросеть для новых проектов'}
+				subtitle={projectId ? projectName : 'Новый проект'}
 				action={
 					<div className='flex gap-2'>
 						<button ref={historyButton} type='button' aria-label='История чатов' title='История чатов'
@@ -263,60 +272,77 @@ export default function AiEstimatePage() {
 						) : <p className='px-3 py-2 text-sm text-slate-600 dark:text-neutral-400'>История пока пуста.</p>}
 					</div>
 			</dialog>
-			<div
-				ref={messageList}
-				className='app-scroll min-h-0 flex-1 space-y-3 px-4 pt-1 pb-4 [overflow-anchor:none]'
-				onScroll={({ currentTarget: list }) => {
-					if (list.clientHeight === listHeight.current) {
-						pinnedToEnd.current = list.scrollHeight - list.clientHeight - list.scrollTop < 24
-					}
-				}}
-			>
-				{!messages.length && (
-					<div className={`${panel} p-4`}>
-						<p>{projectId
-							? 'Опишите помещение и отделку или попросите изменить текущую смету.'
-							: 'Попросите создать проект. Укажите название и, если нужно сразу составить смету, опишите помещения и работы.'}</p>
+			<div className={welcome ? 'conversation welcome app-scroll' : 'conversation'}>
+				<div
+					ref={messageList}
+					className='app-scroll min-h-0 flex-1 space-y-3 px-4 pt-1 pb-4 [overflow-anchor:none]'
+					onScroll={({ currentTarget: list }) => {
+						if (list.clientHeight === listHeight.current) {
+							pinnedToEnd.current = list.scrollHeight - list.clientHeight - list.scrollTop < 24
+						}
+					}}
+				>
+					{welcome && (
+						<div className="chat-greeting">
+							<Sparkles size={26} />
+							<h2>Что нужно рассчитать?</h2>
+							<p>{projectId ? 'Укажите размеры помещения и опишите отделку.' : 'Назовите проект и опишите помещения и работы.'}</p>
+						</div>
+					)}
+					<div role='log' aria-label='Переписка' className='flex flex-col gap-3 empty:hidden'>
+						{messages.map(({ role, content, projectId: targetId, catalog, clarification }, index) => (
+							<div ref={index === messages.length - 1 ? lastMessage : undefined} key={`${chatId}:${index}`} className={`max-w-[95%] rounded-2xl px-4 py-3 text-sm ${role === 'user' ? 'self-end bg-blue-600 text-white dark:bg-blue-950 dark:text-blue-100' : `${panel} self-start`}`}>
+								<span className='sr-only'>{role === 'user' ? 'Вы' : 'Сметовик'}</span>
+								<p className='whitespace-pre-wrap wrap-anywhere'>
+									{role === 'user' ? <span className='select-text'>{content}</span> : content}
+								</p>
+								{catalog && <CatalogMatches rows={catalog} />}
+								{clarification && index === messages.length - 1 && <Clarification {...clarification} send={sendChatMessage} />}
+								{targetId && <Link to={`/projects/${targetId}`} className='mt-2 inline-flex min-h-12 items-center gap-2 font-semibold text-blue-700 hover:underline dark:text-blue-400'>{projectId ? 'Открыть смету' : 'Открыть проект'} <ArrowRight size={16} /></Link>}
+							</div>
+						))}
+					</div>
+					{busy && (
+						<p role='status' className={`${panel} flex w-fit items-center gap-3 px-4 py-3 text-sm text-slate-600 dark:text-neutral-400`}>
+							Сметовик готовит ответ
+							<span aria-hidden='true' className='flex gap-1'>
+								{[0, 150, 300].map(delay => (
+									<span key={delay} className='size-1.5 rounded-full bg-current motion-safe:animate-bounce' style={{ animationDelay: `${delay}ms` }} />
+								))}
+							</span>
+						</p>
+					)}
+					{plans.map(plan => <RoomDiagram key={plan.name} plan={plan} />)}
+					<DraftReview session={session} newProject={!projectId} />
+					{error && <p role='alert' className='text-sm text-red-700 dark:text-red-400'>{error}</p>}
+				</div>
+				{historyError && <p role='alert' className='px-4 pb-2 text-sm text-red-700 dark:text-red-400'>{historyError}</p>}
+				<form className='app-bottom-bar flex shrink-0 items-end gap-2 border-t border-slate-200 dark:border-neutral-800' onSubmit={event => { event.preventDefault(); void sendChatMessage() }}>
+					<textarea ref={requestInput} className={`${field} max-h-[min(9rem,calc(var(--app-height,100dvh)/4))] min-h-12 min-w-0 flex-1 field-sizing-content resize-none overflow-y-auto py-[13px] text-base leading-5`} aria-label='Сообщение Сметовику' placeholder={welcome ? 'Например, кухня 12 м², высота потолка 2,7 м…' : 'Напишите сообщение'} rows={1} maxLength={4000} value={text} onChange={event => setChatText(event.target.value)}
+						onKeyDown={event => {
+							if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+							event.preventDefault()
+							if (!event.repeat && !busy && text.trim()) event.currentTarget.form?.requestSubmit()
+						}}
+					/>
+					{welcome && <span className="flex min-w-0 items-center gap-2 self-center text-sm text-slate-600 dark:text-neutral-400">
+						<FileText size={17} className="shrink-0" /><span className="truncate">{projectId ? projectName : 'Новый проект'}</span>
+					</span>}
+					<button type='submit' aria-label='Отправить' className={`${primary} size-12 shrink-0`} disabled={busy || !text.trim()}><ArrowUp size={22} /></button>
+				</form>
+				{welcome && (
+					<div className="chat-prompts">
+						{prompts.map(([Icon, prompt]) => (
+							<button type="button" className="ui-control" key={prompt} onClick={() => {
+								setChatText(projectId ? prompt : `Создай новый проект. ${prompt}`)
+								requestInput.current?.focus()
+							}}>
+								<Icon size={18} />{prompt}<ArrowUpLeft className="ml-auto" size={17} />
+							</button>
+						))}
 					</div>
 				)}
-				<div role='log' aria-label='Переписка' className='flex flex-col gap-3 empty:hidden'>
-					{messages.map(({ role, content, projectId: targetId, catalog, clarification }, index) => (
-						<div ref={index === messages.length - 1 ? lastMessage : undefined} key={`${chatId}:${index}`} className={`max-w-[95%] rounded-2xl px-4 py-3 text-sm ${role === 'user' ? 'self-end bg-blue-600 text-white dark:bg-neutral-800' : `${panel} self-start`}`}>
-							<span className='sr-only'>{role === 'user' ? 'Вы' : 'Сметовик'}</span>
-							<p className='whitespace-pre-wrap wrap-anywhere'>
-								{role === 'user' ? <span className='select-text'>{content}</span> : content}
-							</p>
-							{catalog && <CatalogMatches rows={catalog} />}
-							{clarification && index === messages.length - 1 && <Clarification {...clarification} send={sendChatMessage} />}
-							{targetId && <Link to={`/projects/${targetId}`} className='mt-2 inline-flex min-h-12 items-center gap-2 font-semibold text-blue-700 hover:underline dark:text-blue-400'>{projectId ? 'Открыть смету' : 'Открыть проект'} <ArrowRight size={16} /></Link>}
-						</div>
-					))}
-				</div>
-				{busy && (
-					<p role='status' className={`${panel} flex w-fit items-center gap-3 px-4 py-3 text-sm text-slate-600 dark:text-neutral-400`}>
-						Сметовик готовит ответ
-						<span aria-hidden='true' className='flex gap-1'>
-							{[0, 150, 300].map(delay => (
-								<span key={delay} className='size-1.5 rounded-full bg-current motion-safe:animate-bounce' style={{ animationDelay: `${delay}ms` }} />
-							))}
-						</span>
-					</p>
-				)}
-				{plans.map(plan => <RoomDiagram key={plan.name} plan={plan} />)}
-				<DraftReview session={session} newProject={!projectId} />
-				{error && <p role='alert' className='text-sm text-red-700 dark:text-red-400'>{error}</p>}
 			</div>
-			{historyError && <p role='alert' className='px-4 pb-2 text-sm text-red-700 dark:text-red-400'>{historyError}</p>}
-			<form className='app-bottom-bar flex shrink-0 items-end gap-2 border-t border-slate-200 dark:border-neutral-800' onSubmit={event => { event.preventDefault(); void sendChatMessage() }}>
-				<textarea ref={requestInput} className={`${field} max-h-[min(9rem,calc(var(--app-height,100dvh)/4))] min-h-12 min-w-0 flex-1 field-sizing-content resize-none overflow-y-auto py-[13px] text-base leading-5`} aria-label='Сообщение Сметовику' placeholder='Напишите сообщение' rows={1} maxLength={4000} value={text} onChange={event => setChatText(event.target.value)}
-					onKeyDown={event => {
-						if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
-						event.preventDefault()
-						if (!event.repeat && !busy && text.trim()) event.currentTarget.form?.requestSubmit()
-					}}
-				/>
-				<button type='submit' aria-label='Отправить' className={`${primary} size-12 shrink-0`} disabled={busy || !text.trim()}><ArrowUp size={22} /></button>
-			</form>
 		</div>
 	)
 }

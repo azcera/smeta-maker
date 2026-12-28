@@ -1,5 +1,5 @@
 import { useDraggable } from '@dnd-kit/core'
-import { Menu, Trash2 } from 'lucide-react'
+import { GripVertical, Trash2 } from 'lucide-react'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useSmetaStore } from '../../../store/smetaStore'
@@ -12,7 +12,8 @@ interface Props {
 	work: Work
 	id?: string
 	isOverlay?: boolean
-	showActions?: boolean
+	desktop?: boolean
+	onDelete?: () => void
 	swipeOpen?: boolean
 	onSwipeOpenChange?: (open: boolean) => void
 }
@@ -23,23 +24,23 @@ export default function WorkItem({
 	place,
 	work,
 	isOverlay = false,
-	showActions = false,
+	desktop = false,
+	onDelete,
 	id,
 	swipeOpen = false,
 	onSwipeOpenChange
 }: Props) {
 	const projectPath = useProjectPath()
-	const { removeWork, isReorder: reorderMode, setIsReorder, showTour } =
-		useSmetaStore()
+	const { isReorder: reorderMode, setIsReorder, showTour } = useSmetaStore()
+	const isReorder = !desktop && reorderMode
 	const swipeStrip = useRef<HTMLDivElement>(null)
 	const swipeStart = useRef<{ pointerId: number; x: number; y: number; tracking: boolean } | null>(null)
 	const deletePress = useRef<{ pointerId: number; x: number; y: number } | null>(null)
-	const deleteStarted = useRef(false)
+	const ignoreDeleteClick = useRef(false)
 	const ignoreSwipeClick = useRef(false)
 	const swipeFrame = useRef(0)
-	const isReorder = reorderMode && !showActions
-	const canSwipe = !isOverlay && !isReorder && !showTour && !showActions && Boolean(onSwipeOpenChange)
-	const canReorder = !isOverlay && (isReorder || showActions)
+	const canSwipe = !isOverlay && !isReorder && !showTour && !desktop && Boolean(onSwipeOpenChange)
+	const canReorder = !isOverlay && (desktop || isReorder)
 
 	const {
 		attributes,
@@ -129,13 +130,12 @@ export default function WorkItem({
 	}
 
 	const deleteWork = () => {
-		if (deleteStarted.current) return
-		deleteStarted.current = true
 		onSwipeOpenChange?.(false)
-		removeWork(place.id, work.id)
+		onDelete?.()
 	}
 
 	const handleDeletePress = (event: PointerEvent<HTMLButtonElement>) => {
+		ignoreDeleteClick.current = false
 		if (event.pointerType !== 'touch' || !event.isPrimary || event.button !== 0) return
 		deletePress.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
 	}
@@ -149,10 +149,11 @@ export default function WorkItem({
 
 	const finishDeletePress = (event: PointerEvent<HTMLButtonElement>) => {
 		cancelMovedDeletePress(event)
-		const press = deletePress.current
+		if (event.pointerType !== 'touch') return
+		// Wait for click before removing the row so the next link cannot receive the tap.
+		ignoreDeleteClick.current = deletePress.current?.pointerId !== event.pointerId ||
+			!event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY))
 		deletePress.current = null
-		if (press?.pointerId !== event.pointerId) return
-		if (event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY))) deleteWork()
 	}
 
 	const handleLinkClick = (e: React.MouseEvent) => {
@@ -172,10 +173,10 @@ export default function WorkItem({
 
 	const workIndex = place.works.indexOf(work) + 1
 	const copyable = isReorder || showTour ? undefined : 'select-text'
-	const rowClass = 'flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5'
+	const rowClass = 'estimate-row flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5'
 	const body = (
 		<>
-			<div className='min-w-0 flex-1'>
+			<div className='work-description min-w-0 flex-1'>
 				<p className='wrap-anywhere text-[15px] leading-snug font-semibold'>
 					<span className='font-normal tabular-nums text-slate-600 select-none dark:text-neutral-400'>{workIndex}.{'\u00a0'}</span>
 					<span className={copyable}>{work.name}</span>
@@ -200,11 +201,27 @@ export default function WorkItem({
 		>
 			<div
 				ref={swipeStrip}
-				className={`relative flex items-center gap-2 ${isOverlay ? 'cursor-grabbing rounded-xl bg-white px-3 shadow-xl dark:bg-neutral-900' : ''} ${isReorder && !isDragging && !isOverlay ? 'animate-wiggle' : ''} ${canSwipe ? 'overflow-hidden' : ''}`}
+				className={`relative flex items-center ${desktop ? 'gap-2' : 'gap-0'} ${isOverlay ? 'cursor-grabbing rounded-xl bg-white px-3 shadow-xl dark:bg-neutral-900' : ''} ${canSwipe ? 'overflow-hidden' : ''}`}
 			>
+				{!isOverlay && (
+					<button
+						ref={setActivatorNodeRef}
+						type='button'
+						{...attributes}
+						{...listeners}
+						aria-label={`Переместить работу «${work.name}»`}
+						data-work-drag=''
+						disabled={!canReorder}
+						aria-hidden={!canReorder}
+						title='Перетащите для изменения порядка'
+						className='ui-control work-tool grid size-12 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-600 hover:bg-slate-100 [-webkit-touch-callout:none] dark:text-neutral-300 dark:hover:bg-neutral-800'
+					>
+						<GripVertical size={21} aria-hidden='true' />
+					</button>
+				)}
 				{isOverlay ? <div className={rowClass}>{body}</div> : (
 					<Link
-						{...(!isReorder && !showActions && longPressEvents)}
+						{...(!isReorder && !desktop && longPressEvents)}
 						to={`${projectPath}/works/${place.id}/${work.id}`}
 						data-work-link=''
 						data-open={swipeOpen && canSwipe ? '' : undefined}
@@ -236,7 +253,7 @@ export default function WorkItem({
 						}}
 						tabIndex={isReorder ? -1 : undefined}
 						draggable={false}
-						className={`${rowClass} no-touch-selection relative z-10 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset ${canSwipe ? 'work-swipe-row touch-pan-y bg-slate-100 dark:bg-neutral-950' : ''}`}
+						className={`${rowClass} no-touch-selection relative z-10 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset ${canSwipe ? 'work-swipe-row touch-pan-y bg-white dark:bg-neutral-950' : ''}`}
 						style={canSwipe ? { '--swipe-open-x': `${-swipeDistance}px` } as React.CSSProperties : undefined}
 					>
 						{body}
@@ -249,7 +266,9 @@ export default function WorkItem({
 						title='Удалить работу'
 						disabled={!swipeOpen}
 						aria-hidden={!swipeOpen}
-						onClick={deleteWork}
+						onClick={event => {
+							if (!event.detail || !ignoreDeleteClick.current) deleteWork()
+						}}
 						onPointerDown={handleDeletePress}
 						onPointerMove={cancelMovedDeletePress}
 						onPointerUp={finishDeletePress}
@@ -260,31 +279,21 @@ export default function WorkItem({
 						Удалить
 					</button>
 				)}
-				{showActions && !isOverlay && (
+				{!isOverlay && !showTour && (
 					<button
 						type='button'
 						aria-label='Удалить работу'
 						title='Удалить работу'
+						aria-description={work.name}
+						disabled={!canReorder}
+						aria-hidden={!canReorder}
 						onClick={deleteWork}
-						className='grid size-12 shrink-0 place-items-center rounded-xl text-red-700 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-950'
+						className='ui-control work-tool grid size-12 shrink-0 place-items-center rounded-xl text-red-700 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-950'
 					>
 						<Trash2 size={20} aria-hidden='true' />
 					</button>
 				)}
-				{canReorder && (
-					<button
-						ref={setActivatorNodeRef}
-						type='button'
-						{...attributes}
-						{...listeners}
-						aria-label='Изменить порядок'
-						data-work-drag=''
-						title='Изменить порядок'
-						className='grid size-12 shrink-0 cursor-grab touch-none place-items-center rounded-xl bg-slate-200 hover:bg-slate-300 [-webkit-touch-callout:none] dark:bg-neutral-800 dark:hover:bg-neutral-700'
-					>
-						<Menu size={22} aria-hidden='true' />
-					</button>
-				)}
+
 			</div>
 		</div>
 	)

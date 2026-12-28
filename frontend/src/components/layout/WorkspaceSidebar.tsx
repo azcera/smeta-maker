@@ -1,6 +1,7 @@
+import { projectDate, recentProjects } from '../../pages/projects/projectList'
 import {
 	ChevronDown, CircleHelp, Download, Folder, GripVertical, List, LogOut, Menu, Moon, PanelLeftClose, Plus, Settings,
-	Sun, Upload, X, type LucideIcon
+	FileText, Sparkles, Sun, Upload, X, type LucideIcon
 } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -14,7 +15,7 @@ import { useEscape } from '../../utils/hooks/useEscape'
 import { changeTheme } from '../changeTheme'
 import Modal from '../Modal'
 import { playTour } from '../playTour'
-import { controlClass, iconActionClass, primaryToneClass, quietToneClass } from '../ui/buttonStyles'
+import { controlClass, iconActionClass, surfaceClass, quietToneClass } from '../ui/buttonStyles'
 
 interface Props {
 	docked: boolean
@@ -26,11 +27,10 @@ interface Props {
 const railWidth = 68
 const minExpandedWidth = 192
 const maxWidthPercent = 25
-const projectDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
 const railAction = iconActionClass
 const menuRow = `${controlClass} flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm leading-tight font-semibold`
 const activeAction = 'aria-[current=page]:bg-blue-100 aria-[current=page]:text-blue-950 dark:aria-[current=page]:bg-blue-950 dark:aria-[current=page]:text-blue-200'
-const projectRow = `${controlClass} no-touch-selection flex min-h-12 min-w-0 items-center rounded-xl px-2 py-1.5 text-sm font-medium`
+const projectRow = `${controlClass} no-touch-selection flex min-h-12 min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-medium`
 const currentProjectTone = 'text-blue-950 hover:bg-blue-200/70 dark:text-blue-100 dark:hover:bg-blue-900/70'
 
 function menuIcon(Icon: LucideIcon, size = 20) {
@@ -53,7 +53,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 	const projectPath = projectId ? `/projects/${projectId}` : undefined
 	const projectReady = Boolean(projectId && projectId === activeProjectId)
 	const canExport = projectReady && places.some(place => place.works.length)
-	const sortedProjects = Object.values(projects).sort((a, b) => b.updatedAt - a.updatedAt)
+	const sortedProjects = recentProjects(projects)
 	const slotRef = useRef<HTMLDivElement>(null)
 	const toggleRef = useRef<HTMLButtonElement>(null)
 	const createRef = useRef<HTMLButtonElement>(null)
@@ -122,8 +122,8 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 		? `${menuRow} ${currentProjectTone} aria-[current=page]:bg-blue-200 dark:aria-[current=page]:bg-blue-900`
 		: menuAction
 	const createAction = expanded
-		? `${menuRow} ${primaryToneClass}`
-		: `${controlClass} ${primaryToneClass} grid size-12 shrink-0 place-items-center rounded-xl`
+		? `${menuRow} ${surfaceClass}`
+		: `${controlClass} ${surfaceClass} grid size-12 shrink-0 place-items-center rounded-xl`
 	const appAction = expanded
 		? `${controlClass} ${quietToneClass} flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium @min-[19rem]:text-xs`
 		: railAction
@@ -149,17 +149,14 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 		</div>
 	)
 
-	const projectDivider = <span aria-hidden='true' className={`mx-2 h-px ${mobile ? 'bg-neutral-200' : 'bg-neutral-300'} dark:bg-neutral-700`} />
-	const projectActions = projectPath && (
-		<div role='group' aria-label='Действия с проектом' className='grid gap-0.5'>
-			{expanded && projectDivider}
+	const projectActions = projectPath && (mobile || showTour || location.pathname !== projectPath) && (
+		<div role='group' aria-label='Действия с проектом' className='project-tools flex flex-wrap gap-0.5'>
 			<button id='settingsButton' type='button' onClick={() => navigate(`${projectPath}/settings`)}
 				aria-current={location.pathname === `${projectPath}/settings` ? 'page' : undefined}
 				aria-label='Настройки проекта' title='Настройки проекта' className={`${projectAction} no-touch-selection`}>
 				{menuIcon(Settings, iconSize)}
 				{expanded && 'Настройки'}
 			</button>
-			{projectDivider}
 			<button
 				id='generate-estimate'
 				type='button'
@@ -184,8 +181,9 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 			<li key={id} inert={!current && !showProjects} className={current ? 'space-y-1 rounded-xl bg-blue-100 p-1 dark:bg-blue-950' : 'project-list-row'}>
 				<div className='min-w-0'>
 					<ProjectLink projectId={id} name={name} title={name} className={`${projectRow} ${current ? currentProjectTone : quietToneClass}`}>
-						<span className='min-w-0'>
-							<span className='block truncate'>{name.trim() || 'Без названия'}</span>
+						<FileText size={17} className="shrink-0" />
+						<span className="min-w-0 flex-1 @min-[20rem]:flex items-center justify-between gap-2">
+							<span className="block truncate">{name.trim() || 'Без названия'}</span>
 							{updatedAt !== undefined && (
 								<time dateTime={new Date(updatedAt).toISOString()} className='block truncate text-xs text-slate-600 dark:text-neutral-400'>
 									{projectDate.format(updatedAt)}
@@ -205,7 +203,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 				{menuIcon(Folder, iconSize)}{expanded && <span className='flex-1'>Проекты</span>}
 				{expanded && <ChevronDown size={16} aria-hidden='true' className={`shrink-0 motion-safe:transition-transform ${showProjects ? '' : '-rotate-90'}`} />}
 			</button>
-			<div id={`${sidebarId}-projects`} hidden={!expanded} className={`app-scroll ml-3 border-l px-2 ${dividerBorder}`}>
+			<div id={`${sidebarId}-projects`} hidden={!expanded} className={`app-scroll px-1 ${dividerBorder}`}>
 				{(legacyAvailable || (!sortedProjects.length && !projectId)) && (
 					<div className='project-list-row' inert={!showProjects}>
 						<div>
@@ -251,7 +249,7 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 					aria-label='Меню Сметовика'
 					role={drawerOpen ? 'dialog' : undefined}
 					aria-modal={drawerOpen || undefined}
-					className={`@container flex h-full flex-col overflow-hidden border-r border-slate-200 bg-white dark:border-neutral-800 ${mobile ? 'dark:bg-neutral-950' : 'dark:bg-neutral-900'} ${
+					className={`workspace-menu @container flex h-full flex-col overflow-hidden border-r border-slate-200 bg-white dark:border-neutral-800 ${mobile ? 'dark:bg-neutral-950' : 'dark:bg-neutral-900'} ${
 						mobile ? 'mobile-drawer absolute inset-y-0 left-0 z-40 w-[min(22rem,90%)] touch-pan-y rounded-r-3xl shadow-2xl'
 							: docked ? 'relative w-full'
 								: `absolute inset-y-0 left-0 z-40 motion-safe:transition-[width,box-shadow] motion-safe:duration-180 motion-safe:ease-out ${drawerOpen ? 'w-[min(20rem,80%)] shadow-2xl' : 'w-[68px]'}`
@@ -292,11 +290,14 @@ export function WorkspaceSidebar({ docked, mobile, drawerOpen, onDrawerChange }:
 						style={mobile ? { paddingBottom: 'calc(0.75rem + var(--app-safe-bottom))' } : undefined}
 					>
 						<section aria-label='Инструменты' className='grid shrink-0 gap-1.5'>
-							<button ref={createRef} type='button' aria-label='Новый проект' title='Новый проект' className={createAction} onClick={() => setCreating(true)}>
+							<button ref={createRef} type='button' aria-label='Новый проект' title='Новый проект' className={`create-project ${createAction}`} onClick={() => setCreating(true)}>
 								{menuIcon(Plus, iconSize)}{expanded && 'Новый проект'}
 							</button>
 							<NavLink to='/catalog/rates' state={projectId ? { projectId } : null} aria-label='Расценки' title='Расценки' className={menuAction}>
 								{menuIcon(List, iconSize)}{expanded && 'Расценки'}
+							</NavLink>
+							<NavLink to={projectPath ? `${projectPath}/settings/ai` : '/ai'} aria-label="ИИ-помощник" title="ИИ-помощник" className={menuAction}>
+								{menuIcon(Sparkles, iconSize)}{expanded && 'ИИ-помощник'}
 							</NavLink>
 						</section>
 

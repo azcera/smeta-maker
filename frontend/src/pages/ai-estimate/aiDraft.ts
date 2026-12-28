@@ -1,3 +1,4 @@
+import { estimateTotal } from '../../utils/estimate'
 import { accountFetch } from '../../api/authApi'
 import type { AiReply, AiRequest, DraftOperation } from '../../../../backend/src/modules/ai/ai.schema'
 import { useSmetaStore } from '../../store/smetaStore'
@@ -211,7 +212,6 @@ export function buildDraft(base: Estimate, operations: DraftStep[], choices: Rec
 		}
 	}
 
-	const worksTotal = estimate.places.reduce((sum, place) => sum + place.works.reduce((total, work) => total + (unpricedWorkIds.has(work.id) ? 0 : work.quantity * work.price), 0), 0)
-	const total = worksTotal + (estimate.isTransportCost ? estimate.transportCost : 0) + (estimate.isTrashCost ? estimate.trashCost : 0)
+	const total = estimateTotal(estimate, unpricedWorkIds)
 	return { estimate, changes, unresolved: unpricedWorkIds.size > 0, unpricedWorkIds, rateInputs: new Set(rateInputByWork.values()), total }
 }

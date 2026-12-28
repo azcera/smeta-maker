@@ -48,7 +48,7 @@ function currentHint(step: number, readyToSort: boolean): Hint {
 	if (step === 1 || (step === 2 && !readyToSort)) {
 		const fields = document.getElementById('work-form-fields')
 		if (fields) {
-			const name = fields.querySelector<HTMLInputElement>('#work-name')
+			const name = fields.querySelector<HTMLTextAreaElement>('#work-name')
 			const count = fields.querySelector('#countInput:enabled')
 			return {
 				selector: !name?.value ? '#work-name' : count ? '#countInput' : '#work-price',
@@ -104,7 +104,7 @@ function currentHint(step: number, readyToSort: boolean): Hint {
 				selector: '[data-work-drag]',
 				slot: 'reorder-tour-slot',
 				title: 'Поменяйте работы местами',
-				description: 'Зажмите три полоски справа от первой работы, перетащите её ниже второй и отпустите.',
+				description: 'Перетащите первую работу за точки слева ниже второй. На телефоне кнопки перемещения и удаления открываются по нажатию «Править работы» рядом с итогом.',
 				next: true,
 				allowed: '[data-work-drag]'
 			} : {
